@@ -91,6 +91,17 @@ pre{background:#050a14;border:1px solid var(--ln);border-radius:8px;padding:12px
   .viewport-area{height:48vh;flex:none;order:1}
   aside{width:100%;flex:1;order:2;border-right:0;border-top:1px solid var(--ln)}
   .brand small{display:none}
+  /* Mobil: başlık tek kaydırmalı sıra, 3B alan büyük, HUD çakışmaz */
+  header{min-height:0;padding:5px 8px;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .brand{display:none}
+  .tabs,.actions{flex-wrap:nowrap;flex:0 0 auto}
+  .tabs button,.actions .btn{white-space:nowrap;min-height:34px}
+  .viewport-area{height:50dvh;min-height:260px}
+  .hud-top{top:6px;left:6px;right:6px;flex-wrap:nowrap;overflow-x:auto;gap:5px}
+  .hud-group{flex:0 0 auto;flex-wrap:nowrap;padding:3px 5px}
+  .hud-group button{white-space:nowrap;padding:5px 8px}
+  .hud-bot{bottom:6px;left:6px;right:6px;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .kpi{padding:3px 5px}.kpi span{font-size:9px;line-height:1.1}.kpi strong{font-size:11px}.kpi small{display:none}
 }
 </style>
 </head>

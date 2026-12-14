@@ -2526,11 +2526,11 @@ function katTable(){
     <td>${esc(o.p.tur)}</td>
     <td style="font-family:'JetBrains Mono',monospace">${o.p.g}</td>
     <td style="color:var(--mu);font-size:12.5px">${esc(o.p.not)}</td>
-    <td><button class="btn" data-k="${o.i}">+ Bütçeye ekle</button></td>
+    <td><button class="btn" data-kat="${o.i}">+ Bütçeye ekle</button></td>
   </tr>`).join('');
   $('kat-count').textContent=`${list.length} / ${AVI_KAT.length} parça gösteriliyor`;
-  $('kat-body').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
-    const p=AVI_KAT[+b.dataset.k];
+  $('kat-body').querySelectorAll('[data-kat]').forEach(b=>b.onclick=()=>{
+    const p=AVI_KAT[+b.dataset.kat];
     C.push({nm:p.nm,g:p.g,x:250,tm:'Aviyonik'});
     table();upd();
     b.textContent='✓ Eklendi';setTimeout(()=>{b.textContent='+ Bütçeye ekle'},1200);

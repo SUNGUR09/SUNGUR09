@@ -1346,6 +1346,22 @@ code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:rgba(148
     <small id="cg-msg" style="display:block;margin-top:4px"></small>
     <div class="callout" id="rf-warn2" hidden style="margin-top:8px;border-color:var(--wn);color:var(--wn);font-weight:700"></div>
   </div>
+
+  <div class="pn" id="avi-katalog">
+    <h2>Ölçülen Aviyonik Parça Kataloğu (9.12.2026 Aviyonik Birim Toplantısı)</h2>
+    <p>Aviyonik birimin tarttığı parçalar: tür ve gerçek ölçülen ağırlıklar. Katılımcılar: Nisanur Bıdık, Alperen Peşmen, Can Karataş, Merve Yurdakul, Ömer Dinçer. Bu liste <b>alternatif parçaları</b> da içerir (ör. 3 farklı GPS, 4 farklı uçuş kontrolcüsü); kullanacağınız parçayı <b>"+ Bütçeye ekle"</b> ile yukarıdaki kütle bütçesine ve CG hesabına aktarın.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <select id="kat-filter" style="max-width:240px"></select>
+      <small id="kat-count" style="color:var(--mu)"></small>
+    </div>
+    <div class="sc" style="margin-top:10px">
+      <table>
+        <thead><tr><th>Parça</th><th>Tür</th><th>Ağırlık (g)</th><th>Not / Alternatif ölçüm</th><th></th></tr></thead>
+        <tbody id="kat-body"></tbody>
+      </table>
+    </div>
+    <small style="display:block;margin-top:6px;color:var(--mu)">Ağırlık sütunu, birden fazla ölçüm varsa kablolu / antenli / aksesuarlı değeri gösterir; diğer ölçüm Not sütunundadır. Bütçeye eklenen parçanın burundan konumu (mm) varsayılan 250 gelir, tablodan düzeltin.</small>
+  </div>
 </section>
 
 <!-- SEKME 3: HESAPLAR VE KTR DOĞRULAMA -->
@@ -3446,6 +3462,63 @@ $('auto').onclick=()=>{
 
 $('add').onclick=()=>{C.push({nm:'Yeni Bileşen',g:50,x:250,tm:'Aviyonik'});table();upd()};
 $('reset').onclick=()=>{C=COMP();table();upd()};
+
+// ==========================================
+// ÖLÇÜLEN AVİYONİK PARÇA KATALOĞU (9.12.2026 toplantısı)
+// [parça, tür, gram, not]
+// ==========================================
+const AVI_KAT=[
+  ['SUNNYSKY X3520-5 KV:880','Motor',355,''],
+  ['SUNNYSKY X4125-6 KV:480 III','Motor',235,''],
+  ['RadioLink R9DS V2.0 -99','Kumanda Alıcısı (RC)',10,''],
+  ['RadioLink AT9S PRO','Kumanda (Verici)',822.3,''],
+  ['Arducam UC-517 Rev.D3','Kamera',69.1,''],
+  ['Hobbywing Skywalker 80A UBEC','ESC',80,''],
+  ['MİCOAIR LR24-P','Telemetri',34.2,'Toplantı notunda "Dördü 34.2 g" yazıyor; değer 34.2 g alındı'],
+  ['Cube Pilot','GPS Modülü',49,''],
+  ['HEX Here3 GNSS','GPS Modülü',48.9,''],
+  ['Neo 3x','GPS Modülü',58.9,'Kablolu 58,9 g · Kablosuz 41,1 g'],
+  ['M8N GPS Modülü','GPS Modülü',32,''],
+  ['Px4 Autopilot','Uçuş Kontrolcüsü',55.9,''],
+  ['Pixhawk 2.4.8 -B CUBE','Uçuş Kontrolcüsü',73.5,''],
+  ['CUBE+ CUAV X7','Uçuş Kontrolcüsü',120.9,'Sarsılmaz (koruyuculu) ile 120,9 g'],
+  ['CUAV N7','Uçuş Kontrolcüsü',33.8,''],
+  ['NVIDIA Jetson Xavier NX (8 GB RAM, 128 GB hafıza)','Görev Bilgisayarı',141.6,''],
+  ['Jetson Orin NX','Görev Bilgisayarı',186.4,''],
+  ['CUAV SKYE 2 NANO','Hava Hızı Sensörü (Pitot)',41.5,'Pitot tüpü ile 41,5 g'],
+  ['RFD900X','Telemetri',66.7,'Antenli 66,7 g · Antensiz 15,9 g'],
+  ['P9 Radio','Telemetri',59.2,''],
+  ['Ubiquiti Rocket 5ac','Kara Telemetri (Radyo Ünitesi)',250,''],
+  ['Ubiquiti Rocket 5ac Gen 2','Kara Radyo Modülü',400,''],
+  ['Güç Modülü','Güç Modülü',32.3,''],
+  ['Radyo Modülü','Radyo Modülü',57.6,''],
+  ['Prof Fuse 22.2 V 5000 mAh','Batarya (LiPo 6S)',695.3,'']
+].map(r=>({nm:r[0],tur:r[1],g:r[2],not:r[3]}));
+
+function katTable(){
+  const f=$('kat-filter').value;
+  const list=AVI_KAT.map((p,i)=>({p,i})).filter(o=>!f||o.p.tur===f);
+  $('kat-body').innerHTML=list.map(o=>`<tr>
+    <td><b>${esc(o.p.nm)}</b></td>
+    <td>${esc(o.p.tur)}</td>
+    <td style="font-family:'JetBrains Mono',monospace">${o.p.g}</td>
+    <td style="color:var(--mu);font-size:12.5px">${esc(o.p.not)}</td>
+    <td><button class="btn" data-kat="${o.i}">+ Bütçeye ekle</button></td>
+  </tr>`).join('');
+  $('kat-count').textContent=`${list.length} / ${AVI_KAT.length} parça gösteriliyor`;
+  $('kat-body').querySelectorAll('[data-kat]').forEach(b=>b.onclick=()=>{
+    const p=AVI_KAT[+b.dataset.kat];
+    C.push({nm:p.nm,g:p.g,x:250,tm:'Aviyonik'});
+    table();upd();
+    b.textContent='✓ Eklendi';setTimeout(()=>{b.textContent='+ Bütçeye ekle'},1200);
+  });
+}
+(function(){
+  const turler=[...new Set(AVI_KAT.map(p=>p.tur))];
+  $('kat-filter').innerHTML='<option value="">Tüm türler</option>'+turler.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  $('kat-filter').onchange=katTable;
+  katTable();
+})();
 $('csv').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{

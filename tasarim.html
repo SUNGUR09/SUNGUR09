@@ -157,6 +157,14 @@ code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:rgba(148
     <!-- SOL PARAMETRE PANELİ (320px SABİT SÜTUN) -->
     <aside class="param-col" id="param-col">
       <details class="acc-pn" open>
+        <summary>0. Hazır Konfigürasyon Paketleri (Gövde + Kanat + Kuyruk + Motor)</summary>
+        <div class="acc-body">
+          <small style="display:block;margin-bottom:6px;color:var(--mu)">Tek tıkla gövde, kanat, kuyruk ve motor yerleşimini birlikte yükler. Sonra aşağıdan ayrı ayrı değiştirebilirsiniz.</small>
+          <div id="preset-list" style="display:grid;gap:6px"></div>
+          <small id="preset-msg" style="display:block;margin-top:6px"></small>
+        </div>
+      </details>
+      <details class="acc-pn" open>
         <summary>1. Kanat Çeşidi &amp; Geometri</summary>
         <div class="acc-body">
           <div class="chips" id="wtype"></div>
@@ -776,7 +784,9 @@ const WT={
   ok:{n:'Geri Ok Kanat',l:.50,sw:22,e:.80},
   fok:{n:'İleri Ok Kanat',l:.55,sw:-14,e:.82},
   delta:{n:'Delta',l:.12,sw:38,e:.68,cr:440},
-  cranked:{n:'Kırık (Double-Delta)',l:.35,sw:16,e:.83,cr:340}
+  cranked:{n:'Kırık (Double-Delta)',l:.35,sw:16,e:.83,cr:340},
+  hiar:{n:'Yüksek Narinlik (Planör)',l:.45,sw:0,e:.90},
+  hsw:{n:'Hafif Ok (10°)',l:.50,sw:10,e:.83}
 };
 
 
@@ -2454,6 +2464,28 @@ $('ttype').onclick=e=>{
   const k=e.target.dataset.tl;if(!k)return;
   P.tail=k;
   all();
+};
+
+// HAZIR KONFİGÜRASYON PAKETLERİ — motor yerleşimi gövde tipine bağlıdır (conv/pod/cyl: burun-çeken · pusher/twin/bwb/wing: arka-itici)
+const PRESETS=[
+  {n:'Klasik Çeken',m:'Burun · çeken',d:'Kararlı, KTR\'ye en kolay; kamera önünde pervane var',fus:'conv',wt:'trap',tail:'std'},
+  {n:'Serbest Görüşlü İtici',m:'Arka · itici',d:'Engelsiz kamera, kompakt pod, V-kuyruk',fus:'pusher',wt:'trap',tail:'vtail'},
+  {n:'Çift Bum Geniş Hacim',m:'Arka · itici (bumlar arası)',d:'Çok iç hacim, H-kuyruk ile güçlü yaw kararlılığı',fus:'twin',wt:'trap',tail:'htail'},
+  {n:'Çevik İt Dalaşı',m:'Arka · itici',d:'Eliptik kanat + T-kuyruk, yüksek çeviklik',fus:'pusher',wt:'elip',tail:'ttail'},
+  {n:'Modüler Tüp Çeken',m:'Burun · çeken',d:'Hızlı sökülür kanopi, kolay bakım',fus:'pod',wt:'hsw',tail:'std'},
+  {n:'Silindirik Gövde',m:'Burun · çeken',d:'Yüksek burulma rijitliği, V-kuyruk',fus:'cyl',wt:'trap',tail:'vtail'},
+  {n:'Uçan Kanat',m:'Arka · itici',d:'Kuyruksuz, düşük sürükleme, dayanıklı',fus:'wing',wt:'ok',tail:'none'},
+  {n:'Uzun Menzil Planör',m:'Arka · itici',d:'Yüksek narinlik, ters V-kuyruk, uzun havada kalış',fus:'pusher',wt:'hiar',tail:'ivtail'}
+];
+$('preset-list').innerHTML=PRESETS.map((p,i)=>`<button class="btn" data-pre="${i}" style="text-align:left"><b>${esc(p.n)}</b> <span style="color:var(--ac)">· ${esc(p.m)}</span><br><small style="color:var(--mu)">${esc(p.d)}</small></button>`).join('');
+$('preset-list').onclick=e=>{
+  const b=e.target.closest('[data-pre]');if(!b)return;
+  const p=PRESETS[+b.dataset.pre],v=WT[p.wt];
+  P.fus=p.fus;P.tail=p.tail;P.wt=p.wt;
+  if(v.cr)P.cr=v.cr;
+  P.ct=Math.round(P.cr*v.l);P.sw=v.sw;P.e=v.e;
+  all();
+  $('preset-msg').innerHTML=`Yüklendi: <b>${esc(p.n)}</b> — ${esc(FU[p.fus].n.split(' (')[0])} · ${esc(WT[p.wt].n)} · ${esc(TT[p.tail].n.split(' (')[0])} · Motor: ${esc(p.m)}`;
 };
 
 document.querySelectorAll('[data-k]').forEach(e=>{

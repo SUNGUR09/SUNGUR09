@@ -1856,19 +1856,19 @@ function stopWindAnimation(){
   if(animFrame){cancelAnimationFrame(animFrame);animFrame=null;}
 }
 function calcPropPosition(P_obj){
-  const fu=P_obj.fu||P_obj.fus||'pusher';
+  const fu=P_obj.fus||P_obj.fu||'pusher';
   const propR=115;
   const boomD=Math.max(10,(+P_obj.sd||16)*0.65);
   const boomR=boomD/2;
   let propX=0,propY=0,propZ=0;
   if(fu==='pusher'||fu==='pod'){
-    propX=(+P_obj.L||1050)-60+22;propY=0;propZ=0;
+    propX=((Number.isFinite(+P_obj.boomX1)&&+P_obj.boomX1>0)?+P_obj.boomX1:((+P_obj.L||1050)-60))+22;propY=0;propZ=0;
   }else if(fu==='conv'||fu==='cyl'){
     propX=-10;propY=0;propZ=0;
   }else if(fu==='twin'){
     const minBoomY=propR+boomR+25;
     const boomY=Math.max(minBoomY,(+P_obj.b||1650)*0.15);
-    propX=(+P_obj.L||1050)-60+22;propY=0;propZ=0;
+    propX=((Number.isFinite(+P_obj.boomX1)&&+P_obj.boomX1>0)?+P_obj.boomX1:((+P_obj.L||1050)-60))+22;propY=0;propZ=0;
     return{propX,propY,propZ,propR,boomY,minBoomY};
   }else if(fu==='wing'||fu==='bwb'){
     propX=(+P_obj.L||1050)*0.86;propY=0;propZ=0;
@@ -1877,7 +1877,7 @@ function calcPropPosition(P_obj){
 }
 function drawBoom(ctx3dHelpers,P_obj,propR){
   const{addBox}=ctx3dHelpers;
-  const fu=P_obj.fu||P_obj.fus||'pusher';
+  const fu=P_obj.fus||P_obj.fu||'pusher';
   const boomD=Number.isFinite(+P_obj.boomD)&&+P_obj.boomD>0?+P_obj.boomD:Math.max(10,(+P_obj.sd||16)*0.65);
   const boomR=boomD/2;
   const boomX0=Number.isFinite(+P_obj.boomX0)&&+P_obj.boomX0>0?+P_obj.boomX0:((+P_obj.xw||210)+(+P_obj.cr||260)*0.28);
@@ -1888,7 +1888,7 @@ function drawBoom(ctx3dHelpers,P_obj,propR){
     addBox(boomX0,boomX1,-boomR,boomR,-boomR,boomR,'#64748b','#94a3b8',0.95);
   }else if(fu==='twin'){
     minBoomY=propR+boomR+25;
-    boomY=Number.isFinite(+P_obj.boomY)&&+P_obj.boomY>0?+P_obj.boomY:Math.max(minBoomY,(+P_obj.b||1650)*0.15);
+    boomY=Math.max(minBoomY,Number.isFinite(+P_obj.boomY)&&+P_obj.boomY>0?+P_obj.boomY:(+P_obj.b||1650)*0.15); // bum, pervane diskinin dışında kalmak zorunda
     addBox(boomX0,boomX1,-boomY-boomR,-boomY+boomR,boomZ-boomR,boomZ+boomR,'#64748b','#94a3b8',0.95);
     addBox(boomX0,boomX1,boomY-boomR,boomY+boomR,boomZ-boomR,boomZ+boomR,'#64748b','#94a3b8',0.95);
     addBox(boomX0-4,boomX0+4,-boomY-boomR*1.3,-boomY+boomR*1.3,boomZ-boomR*1.3,boomZ+boomR*1.3,'#475569','#94a3b8',0.9);
@@ -3432,7 +3432,7 @@ $('wtype').onclick=e=>{
 };
 $('ftype').onclick=e=>{
   const k=e.target.dataset.f;if(!k)return;
-  P.fus=k;
+  P.fus=k;P.fu=k;
   if(k==='wing')P.tail='none';
   else if(P.tail==='none')P.tail='std';
   all();
@@ -3458,7 +3458,7 @@ $('preset-list').innerHTML=PRESETS.map((p,i)=>`<button class="btn" data-pre="${i
 $('preset-list').onclick=e=>{
   const b=e.target.closest('[data-pre]');if(!b)return;
   const p=PRESETS[+b.dataset.pre],v=WT[p.wt];
-  P.fus=p.fus;P.tail=p.tail;P.wt=p.wt;
+  P.fus=p.fus;P.fu=p.fus;P.tail=p.tail;P.wt=p.wt;
   if(v.cr)P.cr=v.cr;
   P.ct=Math.round(P.cr*v.l);P.sw=v.sw;P.e=v.e;
   all();
@@ -8460,7 +8460,7 @@ function rebuildUAV() {
     const propR = 115;
     const boomD = Math.max(10, (+P_obj.sd || 16) * 0.65);
     const boomR = boomD / 2;
-    let propX = (+P_obj.L || 1050) - 60 + 22, propY = 0, propZ = 0;
+    let propX = ((Number.isFinite(+state.manBoomX1) && +state.manBoomX1 > 0) ? +state.manBoomX1 : ((+P_obj.L || 1050) - 60)) + 22, propY = 0, propZ = 0;
     if (fu === 'wing' || fu === 'bwb') propX = (+P_obj.L || 1050) * 0.86;
     const minBoomY = propR + boomR + 25;
     const boomY = fu === 'twin' ? Math.max(minBoomY, (+P_obj.b || 1650) * 0.15) : 0;
@@ -8473,7 +8473,7 @@ function rebuildUAV() {
     const boomR = boomD / 2;
     const minBoomY = propR + boomR + 25;
     let boomY = fu === 'twin'
-      ? (Number.isFinite(+state.manBoomY) && +state.manBoomY > 0 ? +state.manBoomY : Math.max(minBoomY, (+P_obj.b || 1650) * 0.15))
+      ? Math.max(minBoomY, (Number.isFinite(+state.manBoomY) && +state.manBoomY > 0 ? +state.manBoomY : (+P_obj.b || 1650) * 0.15))
       : 0;
     const halfBmm = Math.max(100, (+P_obj.b || 1650) / 2);
     const eta = Math.min(0.95, Math.abs(boomY) / halfBmm);
@@ -8520,8 +8520,9 @@ function rebuildUAV() {
   else if (fuCode === 'twin') boomOffsetsZ = [-twinOffsetM, twinOffsetM];
 
   // Kuyruk Stabilizörleri (Conv: X = P.L - 115; Pusher/Twin: X = boomX1 - 40; Wing/BWB: YOK)
-  const tailX = (fuCode === 'conv' || fuCode === 'cyl') ? xM(LMm - 115) : (boomEndX - 0.04);
   const hChord = (Number.isFinite(+state.manCh) && +state.manCh > 0) ? (+state.manCh / 1000) : Math.max(0.075, cRoot * 0.42);
+  // Kuyruğun arka kenarı pervane düzleminin en az 30 mm önünde kalır: pervane kuyruğa/buma girmez
+  const tailX = (fuCode === 'conv' || fuCode === 'cyl') ? xM(LMm - 115) : Math.min(boomEndX - 0.04, xM(propCalc.propX) - 0.03 - hChord / 2);
   const rawHSpan = (Number.isFinite(+state.manBh) && +state.manBh > 0) ? (+state.manBh / 1000) : Math.max(0.24, b * 0.30);
   const hSpan = (fuCode === 'twin') ? Math.max(rawHSpan, twinOffsetM * 2 + 0.02) : rawHSpan;
   const vHeight = (Number.isFinite(+state.manBv) && +state.manBv > 0) ? (+state.manBv / 1000) : Math.max(0.11, b * 0.12);

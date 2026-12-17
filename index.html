@@ -6986,6 +6986,11 @@ applyRecommendedLayout();
             </div>
           </div>
 
+          <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 space-y-2 text-xs">
+            <button onclick="gkLoad()" class="w-full py-2 rounded-lg bg-emerald-600 text-white font-bold">Göksel tasarımını yükle (KTR)</button>
+            <div id="gk-controls" class="hidden space-y-2"></div>
+          </div>
+
           <!-- BOYUT VE KÜTLE KAYDIRICILARI -->
           <div class="p-3 rounded-xl bg-aero-800/60 border border-aero-700 space-y-3">
             <div class="text-xs font-semibold text-white flex items-center justify-between">
@@ -8097,6 +8102,161 @@ function calcForMaterials(P_in, C_in) {   // ortak motor: ana pencere (IHA_CORE)
 }
 
 // ============================================================================
+// GÖKSEL (KTR 2026) — gerçek tasarımın düzenlenebilir modeli
+// ============================================================================
+const GK_DEF = { panel:500, root:300, tip:200, ang:36.8, w:160, maxAt:35, wing:'#3a3f46', body:'#24272c', tail:'#14b866' };
+const GK_P = { model:'goksel', b:1800, cr:450, ct:250, sw:13.4, xw:200, L:920, fus:'pusher', fu:'pusher', tail:'vtail', tt:'vtail', wt:'trap',
+  af:'naca4412', tc:0.12, camber:0.04, clm:1.45, cd0:0.034, V:15, propD:406, propPitch:8, kv:480, cells:6, mah:12000, thr:7100,
+  bh:801, ch:250, bv:300, fw:160, fusMat:'cf_epoxy' };
+// Ağırlık ve konumlar TAHMİNİDİR (KTR'de parça bazında verilmemiş). Toplam 6500 g.
+const GK_C = [['Yapı (gövde+kanat+kuyruk)',3200,420,'Mekanik'],['LiPo 6S 12000',1400,170,'Aviyonik'],['Motor + pervane',400,900,'Mekanik'],
+  ['ESC 115A',150,800,'Aviyonik'],['Jetson Orin',300,660,'Yazılım'],['Rocket M5',350,650,'Aviyonik'],['CUAV X7+',100,400,'Aviyonik'],
+  ['CPDB güç kartı',100,330,'Aviyonik'],['Kamera',100,30,'Yazılım'],['Telemetri+alıcı',100,450,'Aviyonik'],['Servolar',100,500,'Mekanik'],['Kablo+sigorta',200,380,'Aviyonik']]
+  .map(r=>({nm:r[0]+' (tahmini)',g:r[1],x:r[2],tm:r[3]}));
+const GK_MATS = {};
+function gkMat(key, hex, carbon) {
+  const m = GK_MATS[key] || (GK_MATS[key] = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
+  m.map = carbon ? carbonTex : null;
+  m.color.set(hex);
+  if (carbon) m.color.multiplyScalar(2.2);
+  m.roughness = 0.32; m.metalness = 0.35;
+  m.transparent = !!state.insideXray; m.opacity = state.insideXray ? 0.28 : 1; m.depthWrite = !state.insideXray;
+  m.needsUpdate = true;
+  return m;
+}
+// Halka kesitlerinden kapalı yüzey (gövde ve kuyruk panelleri)
+function gkLoft(rings, mat) {
+  const n = rings[0].length, pos = [], uv = [], idx = [];
+  rings.forEach((r, i) => r.forEach((p, j) => { pos.push(p[0], p[1], p[2]); uv.push(i / 4, j / (n - 1) * 3); }));
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n - 1; j++) {
+    const a = i * n + j, b = a + n; idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+}
+function buildGoksel() {
+  const k = Object.assign({}, GK_DEF, P.gk || {});
+  const b = P.b / 1000, hb = b / 2, cr = P.cr / 1000, ct = P.ct / 1000, L = P.L / 1000;
+  const x0 = -L * 0.48, X = mm => x0 + mm / 1000, wy = 0.02;
+  const W = k.w / 2000, H = W; // en büyük kesit (KTR: Ø160)
+  const bodyMat = gkMat('body', k.body, true), wingMat = gkMat('wing', k.wing, true), tailMat = gkMat('tail', k.tail, false);
+  const white = gkMat('rib', '#e8e6dc', false);
+  const add = (m, dx, dy, dz) => { uavRoot.add(m); if (dx || dy || dz) registerExplodable(m, dx, dy, dz); return m; };
+  // Gövde: sivri burun, en kalın kesit maxAt%, motora doğru incelen kuyruk konisi
+  const u0 = k.maxAt / 100;
+  const prof = u => u <= u0 ? 0.18 + 0.82 * Math.sin(u / u0 * Math.PI / 2) : 1 - 0.66 * Math.pow((u - u0) / (1 - u0), 1.6);
+  const rings = [];
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40, s = prof(u), r = [];
+    for (let j = 0; j <= 32; j++) { const a = j / 32 * Math.PI * 2; r.push([x0 + u * L, Math.sin(a) * H * s, Math.cos(a) * W * s]); }
+    rings.push(r);
+  }
+  add(gkLoft(rings, bodyMat), 0, 0, 0);
+  // Kanat: P.sw hücum kenarı ok açısıdır (yükleyici %28 veter referanslı)
+  const sweepX = hb * Math.tan(P.sw * Math.PI / 180) - 0.28 * (cr - ct);
+  [-1, 1].forEach(side => {
+    const wing = createLoftedWingHalf(side, hb, cr, ct, sweepX, hb * 0.015, wingMat);
+    wing.position.set(X(P.xw) + 0.28 * cr, wy, 0);
+    add(wing, 0, 0, side * 0.14);
+    // Beyaz kök kaburgası (fotoğraflardaki baskı parça)
+    const rib = createLoftedWingHalf(side, 0.022, cr * 1.01, cr * 1.01, 0, 0, white);
+    rib.scale.y = 1.08;
+    rib.position.set(wing.position.x, wy, side * (W * 0.82));
+    add(rib, 0, 0, side * 0.07);
+  });
+  // V kuyruk: firar kenarı gövde sonunun 20 mm önünde
+  const ang = k.ang * Math.PI / 180, span = k.panel / 1000, tr = k.root / 1000, tt = k.tip / 1000;
+  const rootLE = X(P.L - 20) - tr;
+  [-1, 1].forEach(side => {
+    const panel = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, c = tr + (tt - tr) * t, le = rootLE + (tr - tt) * t, r = [];
+      const cy = 0.025 + Math.sin(ang) * span * t, cz = side * (0.02 + Math.cos(ang) * span * t);
+      for (let j = 0; j <= 30; j++) {
+        const th = j / 30 * Math.PI * 2, xc = 0.5 * (1 + Math.cos(th));
+        const y = 0.6 * (0.2969 * Math.sqrt(xc) - 0.126 * xc - 0.3516 * xc * xc + 0.2843 * xc ** 3 - 0.1015 * xc ** 4) * c * (th <= Math.PI ? 1 : -1);
+        r.push([le + xc * c, cy + Math.cos(ang) * y, cz - side * Math.sin(ang) * y]);
+      }
+      panel.push(r);
+    }
+    add(gkLoft(panel, tailMat), 0, 0.05, side * 0.08);
+  });
+  // İtici motor + iki palli pervane
+  const R = P.propD / 2000, mx = X(P.L);
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.04, 24), materials.aluClamp);
+  motor.rotation.z = Math.PI / 2; motor.position.set(mx + 0.02, 0, 0); add(motor, 0.09, 0, 0);
+  const prop = new THREE.Mesh(new THREE.BoxGeometry(0.006, R * 2, 0.028), gkMat('prop', '#111111', false));
+  prop.position.set(mx + 0.05, 0, 0); add(prop, 0.14, 0, 0);
+  // Gövde içi bileşenler (yalnızca röntgen görünümünde)
+  if (state.insideXray) (C_paylas || []).forEach(c => {
+    if (/yapı/i.test(c.nm)) return;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.025, 0.04), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+    box.position.set(X(Math.min(c.x, P.L)), 0, 0); add(box);
+  });
+  // CG ve ölçüler (CAD modu)
+  const lam = ct / cr, mac = (2 / 3) * cr * (1 + lam + lam * lam) / (1 + lam);
+  const yMac = b / 6 * (1 + 2 * lam) / (1 + lam);
+  const xac = P.xw + 1000 * (yMac * Math.tan(P.sw * Math.PI / 180) + 0.25 * mac);
+  const mass = (C_paylas || []).reduce((s, c) => s + (+c.g || 0), 0);
+  const cg = mass ? C_paylas.reduce((s, c) => s + c.g * c.x, 0) / mass : 0;
+  state.cgMm = cg; state.cgMacPct = 25 + (cg - xac) / (mac * 10); state.staticMarginPct = (xac - cg) / (mac * 10);
+  if (mass) state.mtow = mass / 1000;
+  const cad = new THREE.Group(); cad.visible = state.mode === 'cad'; add(cad); cadOverlayGroupRef = cad;
+  if (state.showStress && mass) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.02, 20, 20), new THREE.MeshBasicMaterial({ color: state.staticMarginPct >= 5 ? 0x10b981 : 0xef4444, depthTest: false }));
+    s.position.set(X(cg), 0.11, 0); cad.add(s);
+  }
+  if (state.showDims) [[`b = ${P.b} mm`, [0, 0.16, hb * 0.7]], [`L = ${P.L} mm`, [0, -0.17, 0]], [`CG ${cg.toFixed(0)} / AC ${xac.toFixed(0)} mm`, [X(cg), 0.24, 0]]].forEach(([t, p]) => {
+    const l = createTextSprite(t); l.position.set(p[0], p[1], p[2]); cad.add(l);
+  });
+  boltGroupRef = null;
+  jointFocusTargets = [new THREE.Vector3(X(P.xw + P.cr / 2), wy, 0), new THREE.Vector3(rootLE, 0.03, 0), new THREE.Vector3(mx, 0, 0), new THREE.Vector3(rootLE + tr / 2, 0.05, 0)];
+  applyExplosionOffset();
+  updateAerodynamicHUD(b, cr, ct);
+}
+const GK_FIELDS = [ // [kaynak, anahtar, etiket, min, max, adım]
+  ['P','b','Kanat açıklığı (mm)',1200,2600,10],['P','cr','Kök veter (mm)',200,600,5],['P','ct','Uç veter (mm)',100,450,5],['P','sw','Hücum kenarı ok açısı (°)',0,35,0.1],
+  ['P','xw','Kanat konumu, burundan (mm)',80,450,5],['P','L','Gövde boyu (mm)',700,1400,10],['gk','w','Gövde çapı (mm)',100,260,5],['gk','maxAt','En kalın kesit (% boy)',25,50,1],
+  ['gk','panel','V kuyruk panel boyu (mm)',250,700,10],['gk','root','Kuyruk kök veter (mm)',120,380,5],['gk','tip','Kuyruk uç veter (mm)',80,300,5],['gk','ang','Kuyruk açısı, yataydan (°)',20,55,0.1],
+  ['P','propD','Pervane çapı (mm)',250,500,1]];
+function gkRenderPanel() {
+  const box = document.getElementById('gk-controls'); if (!box) return;
+  const on = P.model === 'goksel';
+  box.classList.toggle('hidden', !on);
+  if (!on || box.contains(document.activeElement)) return;
+  const k = Object.assign({}, GK_DEF, P.gk || {});
+  box.innerHTML = GK_FIELDS.map(([src, key, label, min, max, step]) => {
+    const v = src === 'P' ? P[key] : k[key];
+    return `<label class="block text-slate-300">${label}: <b id="gk-v-${key}">${v}</b><input type="range" class="w-full" min="${min}" max="${max}" step="${step}" value="${v}" oninput="gkSet('${src}','${key}',this.value)"></label>`;
+  }).join('') + [['wing','Kanat rengi'],['body','Gövde rengi'],['tail','Kuyruk rengi']].map(([key, label]) =>
+    `<label class="flex justify-between items-center text-slate-300">${label}<input type="color" value="${k[key]}" oninput="gkSet('gk','${key}',this.value)"></label>`).join('') +
+    '<button onclick="gkExit()" class="w-full py-1.5 rounded-lg bg-aero-700 text-white">Önceki tasarıma dön</button>';
+}
+function gkSet(src, key, val) {
+  const v = val[0] === '#' ? val : parseFloat(val);
+  if (src === 'P') P[key] = v; else P.gk = Object.assign({}, GK_DEF, P.gk, { [key]: v });
+  const lb = document.getElementById('gk-v-' + key); if (lb) lb.textContent = v;
+  const k = Object.assign({}, GK_DEF, P.gk), a = k.ang * Math.PI / 180;
+  P.bh = Math.round(2 * k.panel * Math.cos(a)); P.bv = Math.round(k.panel * Math.sin(a)); P.ch = Math.round((k.root + k.tip) / 2); P.fw = k.w;
+  syncStateFromP(); rebuildUAV(); pushRenderToParent();
+}
+function gkLoad() {
+  if (P.model !== 'goksel') state.gkBackup = JSON.stringify({ P, C: C_paylas });
+  Object.assign(P, GK_P, { gk: Object.assign({}, GK_DEF) });
+  C_paylas = JSON.parse(JSON.stringify(GK_C));
+  syncStateFromP(); gkRenderPanel(); rebuildUAV(); pushRenderToParent(); setCameraView('iso');
+}
+function gkExit() {
+  const old = state.gkBackup ? JSON.parse(state.gkBackup) : null;
+  if (old) { Object.keys(P).forEach(key => delete P[key]); Object.assign(P, old.P); C_paylas = old.C; }
+  P.model = ''; // diğer sekmeler veriyi birleştirdiği için boş değer yayınlanır
+  syncStateFromP(); rebuildUAV(); pushRenderToParent();
+}
+
+// ============================================================================
 // 5. SIFIR-BOŞLUKLU PARAMETRİK 3D İHA MONTAJ MOTORU (tpl-v2 İLE ORTAK GEOMETRİ)
 // ============================================================================
 function rebuildUAV() {
@@ -8104,6 +8264,8 @@ function rebuildUAV() {
     uavRoot.remove(uavRoot.children[0]);
   }
   explodedParts = [];
+  gkRenderPanel();
+  if (P.model === 'goksel') { buildGoksel(); return; }
 
   // Renk kodları: tpl-v2 ile aynı renk paleti (CAD modunda: kanat mavi, gövde açık mavi, stabilize yeşil, motor turuncu)
   if (!materials.v2WingMat) {
@@ -8976,6 +9138,7 @@ function setAppMode(mode) {
 }
 
 function updateConfig(key, value) {
+  if (P.model === 'goksel') P.model = ''; // hazır mimari seçilirse Göksel modundan çık
   state[key] = value;
   if (key === 'fuselage') {
     const fRev = { twin_boom: 'twin', tractor_boom: 'conv', bwb: 'bwb', cyl: 'cyl' };

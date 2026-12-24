@@ -199,3 +199,62 @@ function closeReport(){document.getElementById('report-overlay').hidden=true;}
 window.IHA_CORE.openReport=openReport;window.IHA_CORE.closeReport=closeReport;
 const initHash=location.hash?location.hash.slice(1):'';
 showApp(moduleKeys.includes(initHash)?initHash:'v2');
+
+/* ---------- Göksel düzenleyici: tüm sekmelerde ortak ---------- */
+(function(){
+const DEF={w:160,h:160,nose:.18,cone:.34,maxAt:35,dih:.9,wash:0,inc:0,panel:500,root:300,tip:200,ang:36.8,tx:20,wing:'#3a3f46',body:'#24272c',tail:'#14b866'};
+const G=[['Kanat',[['P','b','Açıklık (mm)',1200,2600,10],['P','cr','Kök veter (mm)',200,600,5],['P','ct','Uç veter (mm)',100,450,5],['P','sw','Ok açısı (°)',0,35,.1],['P','xw','Burundan konum (mm)',80,900,5],['gk','dih','Dihedral (°)',-3,8,.1],['gk','inc','Oturma açısı (°)',-2,6,.1],['gk','wash','Uç burulması, washout (°)',0,6,.1],['gk','wing','Renk']]],
+['Kuyruk',[['gk','panel','Panel boyu (mm)',250,700,10],['gk','root','Kök veter (mm)',120,380,5],['gk','tip','Uç veter (mm)',80,300,5],['gk','ang','V açısı, yataydan (°)',20,55,.1],['gk','tx','Gövde sonundan öne (mm)',0,250,5],['gk','tail','Renk']]],
+['Gövde',[['P','L','Boy (mm)',700,1400,10],['gk','w','Genişlik (mm)',100,260,5],['gk','h','Yükseklik (mm)',100,260,5],['gk','nose','Burun dolgunluğu',.05,.6,.01],['gk','cone','Arka uç kalınlığı',.2,.7,.01],['gk','maxAt','En kalın kesit (% boy)',25,50,1],['gk','body','Renk']]]];
+const AF={naca4412:[1.45,.12,.04,.034],naca2412:[1.32,.12,.02,.032],clarky:[1.30,.117,.034,.031],sd7037:[1.34,.092,.03,.026],mh32:[1.25,.087,.023,.024],eppler423:[1.60,.125,.095,.04],naca0012:[1.05,.12,0,.025]};
+const get=()=>Object.assign({},DEF,window.PAYLAS.P&&window.PAYLAS.P.gk);
+const wet=(P,k)=>{const S=(P.cr+P.ct)/2*P.b,St=(k.root+k.tip)*k.panel;return 2*(S+St)+Math.PI*(k.w+k.h)/2*P.L*.8;};
+function metrics(P,C,k){
+  const b=P.b/1000,cr=P.cr/1000,ct=P.ct/1000,S=(cr+ct)/2*b,l=ct/cr,mac=2/3*cr*(1+l+l*l)/(1+l);
+  const m=C.reduce((s,c)=>s+(+c.g||0),0)/1000,cg=C.reduce((s,c)=>s+c.g*c.x,0)/(m*1000||1)/1000;
+  const xac=P.xw/1000+b/6*(1+2*l)/(1+l)*Math.tan(P.sw*Math.PI/180)+.25*mac;
+  const tr=k.root/1000,tt=k.tip/1000,St=(tr+tt)*k.panel/1000,g=k.ang*Math.PI/180;
+  const lt=(P.L-k.tx)/1000-.75*(tr+tt)/2-cg;
+  const Vh=St*Math.cos(g)**2*lt/(S*mac),Vv=St*Math.sin(g)**2*lt/(S*b);
+  /* nötr nokta: yatay kuyruk katkısı (basit yaklaşım, downwash dahil) */
+  const sm=((xac-cg)/mac+.5*Vh)*100;
+  const Vs=Math.sqrt(2*m*9.81/(1.225*S*(P.clm||1.45)*.9));
+  return [['Kütle',m.toFixed(2)+' kg',m>0],['Açıklık oranı',(b*b/S).toFixed(1),b*b/S>=4&&b*b/S<=12,'4–12'],
+  ['Kanat yükü',(m/S).toFixed(1)+' kg/m²',m/S<=18,'18 altı'],['Stall hızı',Vs.toFixed(1)+' m/s',(P.V||15)>=1.2*Vs,'seyir hızı ≥ 1,2 × stall'],
+  ['Statik marj',sm.toFixed(1)+' %',sm>=5&&sm<=25,'5–25; düşükse kanadı geri, pili öne alın'],['Yatay kuyruk hacmi',Vh.toFixed(2),Vh>=.35&&Vh<=.9,'0,35–0,90'],
+  ['Dikey kuyruk hacmi',Vv.toFixed(3),Vv>=.02&&Vv<=.08,'0,02–0,08'],['Reynolds (seyir)',Math.round((P.V||15)*mac/1.46e-5).toLocaleString('tr-TR'),(P.V||15)*mac/1.46e-5>1e5,'100.000 üstü']];
+}
+function apply(src,key,val){
+  const P=Object.assign({},window.PAYLAS.P),C=JSON.parse(JSON.stringify(window.PAYLAS.C||[])),old=get(),k=Object.assign({},old),w0=wet(P,old);
+  if(src==='P')P[key]=+val;else k[key]=String(val)[0]==='#'?val:+val;
+  if(key==='af'){const a=AF[val];Object.assign(P,{af:val,clm:a[0],tc:a[1],camber:a[2],cd0:a[3]});delete k.af;}
+  /* geometrik tutarlılık */
+  P.ct=Math.min(P.ct,P.cr);k.tip=Math.min(k.tip,k.root);P.xw=Math.min(P.xw,P.L-P.cr);k.tx=Math.min(k.tx,P.L-k.root);
+  const s=C.find(c=>/^Yapı/i.test(c.nm));if(s)s.g=Math.round(s.g*wet(P,k)/w0);
+  const a=k.ang*Math.PI/180;
+  Object.assign(P,{gk:k,autoStructMass:false,bh:Math.round(2*k.panel*Math.cos(a)),bv:Math.round(k.panel*Math.sin(a)),ch:Math.round((k.root+k.tip)/2),fw:k.w});
+  broadcastFrom('shell',P,C);
+}
+const box=document.createElement('div');
+box.style.cssText='position:fixed;right:8px;bottom:56px;z-index:9999;width:min(320px,calc(100vw - 16px));max-height:65vh;overflow:auto;display:none;background:#0f1b2d;color:#e2e8f0;border:1px solid #33506e;border-radius:10px;padding:12px;font:13px system-ui';
+const btn=document.createElement('button');btn.textContent='Göksel düzenle';
+btn.style.cssText='position:fixed;right:8px;bottom:8px;z-index:9999;padding:10px 14px;border:0;border-radius:8px;background:#0e7490;color:#fff;font:600 13px system-ui';
+document.body.append(box,btn);
+function report(){const P=window.PAYLAS.P,el=box.querySelector('#gkm');if(!el)return;
+  el.innerHTML=metrics(P,window.PAYLAS.C,get()).map(([n,v,ok,h])=>`<div style="color:${ok?'#86efac':'#fca5a5'}">${ok?'✓':'⚠'} ${n}: <b>${v}</b>${ok?'':' <small>(uygun: '+h+')</small>'}</div>`).join('');}
+function draw(){
+  const P=window.PAYLAS.P;
+  if(!P||P.model!=='goksel'){box.innerHTML='Göksel modeli şu an etkin değil.<br><button id="gkl" style="margin-top:8px;padding:6px 10px">Göksel’i yükle</button>';
+    box.querySelector('#gkl').onclick=()=>{showApp('render');const f=document.getElementById('frame-render');const t=setInterval(()=>{const x=f.contentWindow;if(x&&x.gkLoad&&x.document.readyState==='complete'){clearInterval(t);setTimeout(()=>{x.gkLoad();draw();},300);}},200);};return;}
+  const k=get();
+  box.innerHTML='<div id="gkm"></div>'+G.map(([title,f],i)=>`<details ${i?'':'open'}><summary style="margin:8px 0;font-weight:600">${title}</summary>`+f.map(([src,key,l,min,max,st])=>{const v=src==='P'?P[key]:k[key];
+    return min===undefined?`<label>${l} <input type="color" data-s="${src}" data-k="${key}" value="${v}"></label>`:`<label style="display:block">${l}: <b>${v}</b><input type="range" style="width:100%" data-s="${src}" data-k="${key}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;}).join('')+
+    (i?'':`<label style="display:block">Kanat profili <select data-s="P" data-k="af">${Object.keys(AF).map(a=>`<option ${a===P.af?'selected':''}>${a}</option>`).join('')}</select></label>`)+'</details>').join('');
+  box.querySelectorAll('[data-k]').forEach(e=>e[e.type==='range'?'oninput':'onchange']=()=>{apply(e.dataset.s,e.dataset.k,e.value);
+    const t=e.parentNode.querySelector('b'),n=window.PAYLAS.P;if(t)t.textContent=e.dataset.s==='P'?n[e.dataset.k]:n.gk[e.dataset.k];report();});
+  report();
+}
+window.gkOpen=()=>{box.style.display='block';draw();};
+btn.onclick=()=>box.style.display==='none'?window.gkOpen():box.style.display='none';
+window.__gkTest={metrics,DEF};
+})();

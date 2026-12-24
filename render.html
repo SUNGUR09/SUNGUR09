@@ -1165,7 +1165,7 @@ function createLoftedWingHalf(side, halfSpan, cRoot, cTip, sweepX, dihedralY, ma
         0.2843 * xc * xc * xc -
         0.1015 * xc * xc * xc * xc
       );
-      const yc = 0.022 * Math.sin(xc * Math.PI);
+      const yc = (P.model === 'goksel' ? baseCamb : 0.022) * Math.sin(xc * Math.PI);
       const lx = (xc - 0.28) * c + xOff;
       const ly = (yc + (isUpper ? yt : -yt)) * c + yOff;
 
@@ -1400,13 +1400,13 @@ function buildGoksel() {
   const k = Object.assign({}, GK_DEF, P.gk || {});
   const b = P.b / 1000, hb = b / 2, cr = P.cr / 1000, ct = P.ct / 1000, L = P.L / 1000;
   const x0 = -L * 0.48, X = mm => x0 + mm / 1000, wy = 0.02;
-  const W = k.w / 2000, H = W; // en büyük kesit (KTR: Ø160)
+  const W = k.w / 2000, H = (k.h || k.w) / 2000; // en büyük kesit (KTR: Ø160)
   const bodyMat = gkMat('body', k.body, true), wingMat = gkMat('wing', k.wing, true), tailMat = gkMat('tail', k.tail, false);
   const white = gkMat('rib', '#e8e6dc', false);
   const add = (m, dx, dy, dz) => { uavRoot.add(m); if (dx || dy || dz) registerExplodable(m, dx, dy, dz); return m; };
   // Gövde: sivri burun, en kalın kesit maxAt%, motora doğru incelen kuyruk konisi
   const u0 = k.maxAt / 100;
-  const prof = u => u <= u0 ? 0.18 + 0.82 * Math.sin(u / u0 * Math.PI / 2) : 1 - 0.66 * Math.pow((u - u0) / (1 - u0), 1.6);
+  const prof = u => u <= u0 ? (k.nose ?? 0.18) + (1 - (k.nose ?? 0.18)) * Math.sin(u / u0 * Math.PI / 2) : 1 - (1 - (k.cone ?? 0.34)) * Math.pow((u - u0) / (1 - u0), 1.6);
   const rings = [];
   for (let i = 0; i <= 40; i++) {
     const u = i / 40, s = prof(u), r = [];
@@ -1417,7 +1417,14 @@ function buildGoksel() {
   // Kanat: P.sw hücum kenarı ok açısıdır (yükleyici %28 veter referanslı)
   const sweepX = hb * Math.tan(P.sw * Math.PI / 180) - 0.28 * (cr - ct);
   [-1, 1].forEach(side => {
-    const wing = createLoftedWingHalf(side, hb, cr, ct, sweepX, hb * 0.015, wingMat);
+    const wing = createLoftedWingHalf(side, hb, cr, ct, sweepX, hb * Math.tan((k.dih ?? 0.9) * Math.PI / 180), wingMat);
+    const q = wing.geometry.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const t = Math.min(1, Math.abs(q.getZ(i)) / hb), a = -((k.inc || 0) - (k.wash || 0) * t) * Math.PI / 180;
+      const ax = sweepX * t, ay = hb * Math.tan((k.dih ?? 0.9) * Math.PI / 180) * t, x = q.getX(i) - ax, y = q.getY(i) - ay;
+      q.setXY(i, ax + x * Math.cos(a) - y * Math.sin(a), ay + x * Math.sin(a) + y * Math.cos(a));
+    }
+    q.needsUpdate = true; wing.geometry.computeVertexNormals();
     wing.position.set(X(P.xw) + 0.28 * cr, wy, 0);
     add(wing, 0, 0, side * 0.14);
     // Beyaz kök kaburgası (fotoğraflardaki baskı parça)
@@ -1428,7 +1435,7 @@ function buildGoksel() {
   });
   // V kuyruk: firar kenarı gövde sonunun 20 mm önünde
   const ang = k.ang * Math.PI / 180, span = k.panel / 1000, tr = k.root / 1000, tt = k.tip / 1000;
-  const rootLE = X(P.L - 20) - tr;
+  const rootLE = X(P.L - (k.tx ?? 20)) - tr;
   [-1, 1].forEach(side => {
     const panel = [];
     for (let i = 0; i <= 8; i++) {
@@ -1485,13 +1492,7 @@ function gkRenderPanel() {
   const box = document.getElementById('gk-controls'); if (!box) return;
   const on = P.model === 'goksel';
   box.classList.toggle('hidden', !on);
-  if (!on || box.contains(document.activeElement)) return;
-  const k = Object.assign({}, GK_DEF, P.gk || {});
-  box.innerHTML = GK_FIELDS.map(([src, key, label, min, max, step]) => {
-    const v = src === 'P' ? P[key] : k[key];
-    return `<label class="block text-slate-300">${label}: <b id="gk-v-${key}">${v}</b><input type="range" class="w-full" min="${min}" max="${max}" step="${step}" value="${v}" oninput="gkSet('${src}','${key}',this.value)"></label>`;
-  }).join('') + [['wing','Kanat rengi'],['body','Gövde rengi'],['tail','Kuyruk rengi']].map(([key, label]) =>
-    `<label class="flex justify-between items-center text-slate-300">${label}<input type="color" value="${k[key]}" oninput="gkSet('gk','${key}',this.value)"></label>`).join('') +
+  box.innerHTML = '<button onclick="window.parent.gkOpen()" class="w-full py-1.5 rounded-lg bg-aero-700 text-white">Kanat, kuyruk, gövde düzenle</button>' +
     '<button onclick="gkExit()" class="w-full py-1.5 rounded-lg bg-aero-700 text-white">Önceki tasarıma dön</button>';
 }
 function gkSet(src, key, val) {

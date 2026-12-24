@@ -9,13 +9,39 @@ window.gkBoom=function(P,k){
   const xac=P.xw+b/6*(1+2*l)/(1+l)*tan+.25*mac,R=(P.propD||330)/2;
   const d=k.bd||18,t=k.bt||1,by=Math.round(Math.max(k.by||260,R+60)),Vh=k.vh||.5,Vv=k.vv||.04;
   let lt=k.lt||700,ch,Sh;
-  for(let i=0;i<6;i++){Sh=Vh*S*mac/lt;ch=Sh/(2*by);lt=Math.max(k.lt||700,P.L+80+.25*ch-xac);}
-  const Sv=Vv*S*b/lt,fh=Sv/(2*ch),le=xac+lt-.25*ch;
+  for(let i=0;i<6;i++){Sh=Vh*S*mac/lt;ch=k.hc||Sh/(2*by);lt=Math.max(k.lt||700,P.L+80+.25*ch-xac);}
+  const hs=k.hs||2*by;Sh=hs*ch;
+  const fh=k.fh||Vv*S*b/lt/(2*(k.fc||ch)),fc=k.fc||ch,Sv=2*fh*fc,le=xac+lt-.25*ch;
   const c=cr+(ct-cr)*Math.min(1,by/(b/2)),xl=P.xw+by*tan,x0=xl+.15*c,x1=le+.7*ch,len=x1-x0;
   const Vd=1.4*(P.V||15),F=.5*1.225*Vd*Vd*(Sh/1e6)*.9/2,a=xac+lt-(xl+.65*c);
   const I=Math.PI/64*(d**4-(d-2*t)**4),E=100000,sig=F*a*(d/2)/I,defl=F*a**3/(3*E*I),slope=F*a*a/(2*E*I)*180/Math.PI;
   const mass=2*Math.PI/4*(d*d-(d-2*t)**2)*len*1.55/1000;
-  return {by,lt,ch,fh,le,x0,x1,len,d,t,Sh,Sv,F,Vd,sig,fos:600/sig,defl,slope,mass,clear:by-R-d/2,minLt:P.L+80+.25*ch-xac};
+  return {hs,fc,ec:k.ec||.3*ch,rc:k.rc||.35*fc,by,lt,ch,fh,le,x0,x1,len,d,t,Sh,Sv,F,Vd,sig,fos:600/sig,defl,slope,mass,clear:by-R-d/2,minLt:P.L+80+.25*ch-xac};
+};
+window.gkDerive=function(P,C,k){
+  const a=k.ang*Math.PI/180;
+  Object.assign(P,{gk:k,autoStructMass:false,bh:Math.round(2*k.panel*Math.cos(a)),bv:Math.round(k.panel*Math.sin(a)),ch:Math.round((k.root+k.tip)/2),fw:k.w,tail:k.tailType||'vtail'});
+  const j=C.findIndex(c=>c.nm==='Kuyruk bumları');if(j>=0)C.splice(j,1);
+  if(k.tailType==='hboom'){const h=window.gkBoom(P,k),r=Math.round;
+    Object.assign(P,{tail:'htail',bh:r(h.hs),ch:r(h.ch),bv:r(h.fh),boomY:h.by,boomD:h.d,boomT:h.t,boomX0:r(h.x0),boomX1:r(h.x1),shM2:h.Sh/1e6,svM2:h.Sv/1e6});
+    C.push({nm:'Kuyruk bumları',g:r(h.mass),x:r((h.x0+h.x1)/2),tm:'Mekanik'});}
+  else Object.assign(P,{boomY:0,boomX0:0,boomX1:0,shM2:0,svM2:0});
+};
+/* sol panellerdeki (Tasarım/Montaj) değişiklikleri Göksel geometrisine işler */
+window.gkAbsorb=function(old,P,C){
+  if(!old||P.model!=='goksel')return false;
+  const k=Object.assign({w:160,panel:500,root:300,tip:200,ang:36.8,tx:20},old.gk),hb=()=>k.tailType==='hboom';
+  const ch=key=>Number.isFinite(+P[key])&&old[key]!==undefined&&Math.abs(P[key]-old[key])>.6;
+  let hit=false;const set=(key,v)=>{k[key]=v;hit=true;};
+  if(P.tail&&old.tail&&P.tail!==old.tail)set('tailType',P.tail);
+  if(ch('bh')){if(hb())set('hs',+P.bh);else set('panel',Math.round(P.bh/(2*Math.cos(k.ang*Math.PI/180))));}
+  if(ch('ch')){if(hb())set('hc',+P.ch);else{const d=(k.root-k.tip)/2;set('root',Math.round(+P.ch+d));set('tip',Math.round(+P.ch-d));}}
+  if(ch('bv')){if(hb())set('fh',+P.bv);else set('panel',Math.round(P.bv/Math.sin(k.ang*Math.PI/180)));}
+  for(const [from,to] of [['fw','w'],['boomY','by'],['boomD','bd'],['boomT','bt']])if(ch(from))set(to,+P[from]);
+  P.gk=k;
+  if(hit||['b','cr','ct','xw','L','sw','propD','V'].some(ch))window.gkDerive(P,C,k);
+  else P.gk=old.gk;
+  return true;
 };
 window.GKGEO=function(P){
   const k=Object.assign({w:160,h:160,nose:.18,cone:.34,maxAt:35,dih:.9,wash:0,inc:0,panel:500,root:300,tip:200,ang:36.8,tx:20,wing:'#3a3f46',body:'#24272c',tail:'#14b866'},P.gk);
@@ -35,9 +61,9 @@ window.GKGEO=function(P){
   else{const top=type==='ttail'?25+hh:0;fin(0,25,0,25+hh);for(const s of [-1,1])fin(0,top,s*sp,top,type==='ttail'?sh:0);}
   if(type==='hboom'){
     for(let i=q.length-1;i>=0;i--)if(q[i].part==='tail')q.splice(i,1);
-    const h=window.gkBoom(P,k),z=20+h.by*Math.tan(k.dih*D),srf=(y0,z0,y1,z1,ny,nz)=>loft([0,1].map(t=>foil(h.le,y0+(y1-y0)*t,z0+(z1-z0)*t,h.ch,.09,ny,nz)),k.tail,'tail');
-    srf(-h.by,z,h.by,z,0,1);
-    for(const s of [-1,1]){srf(s*h.by,z-.3*h.fh,s*h.by,z+.7*h.fh,1,0);
+    const h=window.gkBoom(P,k),z=20+h.by*Math.tan(k.dih*D),srf=(y0,z0,y1,z1,ny,nz,c=h.ch)=>loft([0,1].map(t=>foil(h.le,y0+(y1-y0)*t,z0+(z1-z0)*t,c,.09,ny,nz)),k.tail,'tail');
+    srf(-h.hs/2,z,h.hs/2,z,0,1);
+    for(const s of [-1,1]){srf(s*h.by,z-.3*h.fh,s*h.by,z+.7*h.fh,1,0,h.fc);
       loft([h.x0,h.x1].map(x=>Array.from({length:9},(_,j)=>[x,s*h.by+Math.cos(j*Math.PI/4)*h.d/2,z+Math.sin(j*Math.PI/4)*h.d/2])),'#151515','boom');}
   }
   const r=P.propD/2;q.push({p:[[P.L+40,-14,-r],[P.L+40,14,-r],[P.L+40,14,r],[P.L+40,-14,r]],col:'#111111',part:'prop'});
@@ -69,6 +95,7 @@ function applyToLoadedTargets(payload){
 }
 function acceptPayload(payload){
   if(!payload||payload.schema!=='TEKNOFEST-IHA-DESIGN-V1')return;
+  const gk=window.gkAbsorb(window.PAYLAS.P,payload.P,payload.C||[]);
   window.PAYLAS={P:JSON.parse(JSON.stringify(payload.P)),C:JSON.parse(JSON.stringify(payload.C||[])),calc:payload.calc||null};
   IHA_CORE.update(payload.P,payload.C||[]);   // tek merkezi state
   const signature=JSON.stringify({P:payload.P,C:payload.C,W:payload.W,T:payload.T,activeId:payload.activeId,calc:payload.calc});
@@ -76,12 +103,15 @@ function acceptPayload(payload){
   if(signature===latestSignature)return;
   latestSignature=signature;
   applyToLoadedTargets(payload);
+  if(gk)gkRedraw('v2');
 }
+function gkRedraw(k){setTimeout(()=>{const w=document.getElementById('frame-'+k).contentWindow,f=w&&(k==='v2'?w.render3D:w.rebuildScene3D);if(f)f();},0);}
 window.ihaBridgeSend=function(payload){acceptPayload(payload);};
 function broadcastFrom(sourceKey, P_new, C_new){
   if(!P_new)return;
   const sig=sourceKey+'|'+JSON.stringify(P_new)+'|'+JSON.stringify(C_new||null);
   if(sig===lastBroadcastSig)return;lastBroadcastSig=sig;   // aynı veriyi tekrar yayınlama
+  if(sourceKey==='gemini'||sourceKey==='v2'){C_new=C_new&&JSON.parse(JSON.stringify(C_new));P_new=Object.assign({},P_new);if(window.gkAbsorb(window.PAYLAS.P,P_new,C_new||[]))gkRedraw(sourceKey);}
   window.PAYLAS.P=Object.assign({}, window.PAYLAS.P||{}, JSON.parse(JSON.stringify(P_new)));
   if(Array.isArray(C_new) && C_new.length)window.PAYLAS.C=JSON.parse(JSON.stringify(C_new));
   IHA_CORE.update(window.PAYLAS.P,window.PAYLAS.C);
@@ -252,7 +282,7 @@ const get=()=>Object.assign({},DEF,window.PAYLAS.P&&window.PAYLAS.P.gk);
 const HB=[['by','Bum yarı aralığı (mm)',180,600,5,260],['lt','Kuyruk kolu, kanat AC → kuyruk AC (mm)',500,1200,10,700],['bd','Bum dış çapı (mm)',10,30,1,18],['bt','Bum et kalınlığı (mm)',.5,2,.25,1],['vh','Yatay hacim katsayısı Vh',.35,.8,.01,.5],['vv','Dikey hacim katsayısı Vv',.02,.07,.002,.04],['tail','Renk']];
 const TYPES={vtail:'V-kuyruk',ivtail:'Ters V',std:'Konvansiyonel',ttail:'T-kuyruk',htail:'H-kuyruk (gövdeden)',hboom:'H-kuyruk + kanattan çift bum'};
 function boomRows(P,k){const h=window.gkBoom(P,k),f=Math.round,row=(n,v,ok=true)=>`<div style="color:${ok?'#e2e8f0':'#fca5a5'}">${ok?'':'⚠ '}${n}: <b>${v}</b></div>`;
-  return '<hr><b>Hesaplanan imalat ölçüleri</b>'+row('Yatay stabilize (açıklık × veter)',`${2*h.by} × ${f(h.ch)} mm`)+row('Dikey stabilize, 2 adet (yükseklik × veter)',`${f(h.fh)} × ${f(h.ch)} mm`)+row('Elevatör / rudder veteri',`${f(.3*h.ch)} / ${f(.35*h.ch)} mm`)+row('Bum boyu, 2 adet',`${f(h.len)} mm (Ø${h.d}×${h.t})`)+row('Bum başlangıcı / sonu, burundan',`${f(h.x0)} / ${f(h.x1)} mm`)+row('Kuyruk hücum kenarı, burundan',f(h.le)+' mm')+row('Kullanılan kuyruk kolu',f(h.lt)+' mm')+row('Pervane ucu – bum boşluğu',f(h.clear)+' mm',h.clear>=25)+row('Bum başına yük (dalış '+f(h.Vd)+' m/s)',h.F.toFixed(1)+' N')+row('Bum emniyet katsayısı',h.fos.toFixed(1),h.fos>=2)+row('Uç sehimi / eğim',`${h.defl.toFixed(1)} mm / ${h.slope.toFixed(2)}°`,h.slope<=1)+row('İki bum kütlesi',f(h.mass)+' g');}
+  return '<hr><b>Hesaplanan imalat ölçüleri</b>'+row('Yatay stabilize (açıklık × veter)',`${f(h.hs)} × ${f(h.ch)} mm`)+row('Dikey stabilize, 2 adet (yükseklik × veter)',`${f(h.fh)} × ${f(h.fc)} mm`)+row('Elevatör / rudder veteri',`${f(h.ec)} / ${f(h.rc)} mm`)+row('Bum boyu, 2 adet',`${f(h.len)} mm (Ø${h.d}×${h.t})`)+row('Bum başlangıcı / sonu, burundan',`${f(h.x0)} / ${f(h.x1)} mm`)+row('Kuyruk hücum kenarı, burundan',f(h.le)+' mm')+row('Kullanılan kuyruk kolu',f(h.lt)+' mm')+row('Pervane ucu – bum boşluğu',f(h.clear)+' mm',h.clear>=25)+row('Bum başına yük (dalış '+f(h.Vd)+' m/s)',h.F.toFixed(1)+' N')+row('Bum emniyet katsayısı',h.fos.toFixed(1),h.fos>=2)+row('Uç sehimi / eğim',`${h.defl.toFixed(1)} mm / ${h.slope.toFixed(2)}°`,h.slope<=1)+row('İki bum kütlesi',f(h.mass)+' g');}
 const wet=(P,k)=>{const S=(P.cr+P.ct)/2*P.b,St=(k.root+k.tip)*k.panel;return 2*(S+St)+Math.PI*(k.w+k.h)/2*P.L*.8;};
 function metrics(P,C,k){
   const b=P.b/1000,cr=P.cr/1000,ct=P.ct/1000,S=(cr+ct)/2*b,l=ct/cr,mac=2/3*cr*(1+l+l*l)/(1+l);
@@ -272,18 +302,12 @@ function metrics(P,C,k){
 }
 function apply(src,key,val){
   const P=Object.assign({},window.PAYLAS.P),C=JSON.parse(JSON.stringify(window.PAYLAS.C||[])),old=get(),k=Object.assign({},old),w0=wet(P,old);
-  if(src==='P')P[key]=+val;else k[key]=key==='tailType'||String(val)[0]==='#'?val:+val;
+  if(src==='P')P[key]=+val;else if(val==='')delete k[key];else k[key]=key==='tailType'||String(val)[0]==='#'?val:+val;
   if(key==='af'){const a=AF[val];Object.assign(P,{af:val,clm:a[0],tc:a[1],camber:a[2],cd0:a[3]});delete k.af;}
   /* geometrik tutarlılık */
   P.ct=Math.min(P.ct,P.cr);k.tip=Math.min(k.tip,k.root);P.xw=Math.min(P.xw,P.L-P.cr);k.tx=Math.min(k.tx,P.L-k.root);
   const s=C.find(c=>/^Yapı/i.test(c.nm));if(s)s.g=Math.round(s.g*wet(P,k)/w0);
-  const a=k.ang*Math.PI/180;
-  Object.assign(P,{gk:k,autoStructMass:false,bh:Math.round(2*k.panel*Math.cos(a)),bv:Math.round(k.panel*Math.sin(a)),ch:Math.round((k.root+k.tip)/2),fw:k.w,tail:k.tailType||'vtail'});
-  const j=C.findIndex(c=>c.nm==='Kuyruk bumları');if(j>=0)C.splice(j,1);
-  if(k.tailType==='hboom'){const h=window.gkBoom(P,k),r=Math.round;
-    Object.assign(P,{tail:'htail',bh:2*h.by,ch:r(h.ch),bv:r(h.fh),boomY:h.by,boomD:h.d,boomT:h.t,boomX0:r(h.x0),boomX1:r(h.x1),shM2:h.Sh/1e6,svM2:h.Sv/1e6});
-    C.push({nm:'Kuyruk bumları',g:r(h.mass),x:r((h.x0+h.x1)/2),tm:'Mekanik'});}
-  else Object.assign(P,{boomY:0,boomX0:0,boomX1:0,shM2:0,svM2:0});
+  window.gkDerive(P,C,k);
   broadcastFrom('shell',P,C);
 }
 const box=document.createElement('div');
@@ -299,11 +323,15 @@ function draw(){
     box.querySelector('#gkl').onclick=()=>{const prev=currentTab;showApp('render');const f=document.getElementById('frame-render');const t=setInterval(()=>{const x=f.contentWindow;if(x&&x.gkLoad&&x.document.readyState==='complete'){clearInterval(t);setTimeout(()=>{x.gkLoad();showApp(prev);draw();},300);}},200);};return;}
   const k=get();
   const hb=k.tailType==='hboom';
-  box.innerHTML='<label>Kuyruk tipi <select data-s="gk" data-k="tailType">'+Object.entries(TYPES).map(([v,n])=>`<option value="${v}" ${v===(k.tailType||'vtail')?'selected':''}>${n}</option>`).join('')+'</select></label><div id="gkm"></div>'+G.map(([title,f],i)=>[title,hb&&title==='Kuyruk'?HB:f]).map(([title,f],i)=>`<details ${i?'':'open'}><summary style="margin:8px 0;font-weight:600">${title}</summary>`+f.map(([src,key,l,min,max,st])=>{const v=src==='P'?P[key]:k[key];
+  const hh=hb&&window.gkBoom(P,k),dims=hb?'<fieldset><legend>Kuyruk ölçüleri (mm), elle yaz</legend>'+[['hs','Yatay stabilize açıklığı'],['hc','Yatay stabilize veteri'],['ec','Elevatör veteri'],['fh','Dikey yüksekliği'],['fc','Dikey veteri'],['rc','Rudder veteri']].map(([key,l])=>`<label style="display:flex;justify-content:space-between">${l}<input type="number" step="1" min="10" style="width:80px" data-s="gk" data-k="${key}" value="${Math.round(hh[{hs:'hs',hc:'ch',ec:'ec',fh:'fh',fc:'fc',rc:'rc'}[key]])}"></label>`).join('')+'<button id="gkauto">Otomatik hesaba dön</button></fieldset>':'';
+  box.innerHTML='<label>Kuyruk tipi <select data-s="gk" data-k="tailType">'+Object.entries(TYPES).map(([v,n])=>`<option value="${v}" ${v===(k.tailType||'vtail')?'selected':''}>${n}</option>`).join('')+'</select></label>'+dims+'<div id="gkm"></div>'+G.map(([title,f],i)=>[title,hb&&title==='Kuyruk'?HB:f]).map(([title,f],i)=>`<details ${i?'':'open'}><summary style="margin:8px 0;font-weight:600">${title}</summary>`+f.map(([src,key,l,min,max,st])=>{const v=src==='P'?P[key]:k[key];
     const d=HB.find(r=>r[0]===key);const val=v!==undefined?v:d&&d[5];return min===undefined?`<label>${l} <input type="color" data-s="${src}" data-k="${key}" value="${v}"></label>`:`<label style="display:block">${l}: <b>${val}</b><input type="range" style="width:100%" data-s="${src}" data-k="${key}" min="${min}" max="${max}" step="${st}" value="${val}"></label>`;}).join('')+
     (i?'':`<label style="display:block">Kanat profili <select data-s="P" data-k="af">${Object.keys(AF).map(a=>`<option ${a===P.af?'selected':''}>${a}</option>`).join('')}</select></label>`)+'</details>').join('')+(hb?boomRows(P,k):'');
   box.querySelectorAll('[data-k]').forEach(e=>e[e.type==='range'?'oninput':'onchange']=()=>{apply(e.dataset.s,e.dataset.k,e.value);
     const t=e.parentNode.querySelector('b'),n=window.PAYLAS.P;if(t)t.textContent=e.dataset.s==='P'?n[e.dataset.k]:n.gk[e.dataset.k];if(e.type!=='range'||hb)e.type==='range'?e.onchange=draw:draw();report();});
+  box.querySelectorAll('input[type=range]').forEach(r=>{const n=document.createElement('input');n.type='number';n.step=r.step;n.value=r.value;n.style.width='80px';r.before(n);
+    n.onchange=()=>{if(n.value==='')return;apply(r.dataset.s,r.dataset.k,n.value);draw();};});
+  const au=box.querySelector('#gkauto');if(au)au.onclick=()=>{for(const key of ['hs','hc','ec','fh','fc','rc'])apply('gk',key,'');draw();};
   report();
 }
 window.gkOpen=()=>{box.style.display='block';draw();};

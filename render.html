@@ -1435,7 +1435,7 @@ function buildGoksel() {
   });
   // Kuyruk (tipi ve ölçüleri ortak geometriden)
   const tr = k.root / 1000, rootLE = X(P.L - (k.tx ?? 20)) - tr;
-  window.parent.GKGEO(P).filter(f => f.part === 'tail').forEach(f => {
+  window.parent.GKGEO(P).filter(f => f.part === 'tail' || f.part === 'boom').forEach(f => {
     add(gkLoft([[f.p[0], f.p[3]], [f.p[1], f.p[2]]].map(r => r.map(v => [X(v[0]), v[2] / 1000, v[1] / 1000])), tailMat), 0, 0.05, Math.sign(f.p[0][1] + f.p[2][1]) * 0.08);
   });
   // İtici motor + iki palli pervane

@@ -1360,6 +1360,12 @@ function render3D(){
   }
 
   // Painter's Algorithm sıralama ve çizim
+  const PP=window.parent.PAYLAS&&window.parent.PAYLAS.P;
+  if(PP&&PP.model==='goksel'&&window.parent.GKGEO){
+    polys.length=0;labels.length=0;
+    for(let n=lines.length-1;n>=0;n--)if(lines[n].color!=='rgba(148,163,184,0.12)')lines.splice(n,1);
+    window.parent.GKGEO(PP).forEach(f=>addQuad(f.p,f.col,f.col,CAM.xray&&f.part!=='prop'?0.24:1));
+  }
   polys.sort((a,b)=>b.d-a.d);
   polys.forEach(p=>{
     ctx.save();

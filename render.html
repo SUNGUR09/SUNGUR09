@@ -1433,22 +1433,10 @@ function buildGoksel() {
     rib.position.set(wing.position.x, wy, side * (W * 0.82));
     add(rib, 0, 0, side * 0.07);
   });
-  // V kuyruk: firar kenarı gövde sonunun 20 mm önünde
-  const ang = k.ang * Math.PI / 180, span = k.panel / 1000, tr = k.root / 1000, tt = k.tip / 1000;
-  const rootLE = X(P.L - (k.tx ?? 20)) - tr;
-  [-1, 1].forEach(side => {
-    const panel = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8, c = tr + (tt - tr) * t, le = rootLE + (tr - tt) * t, r = [];
-      const cy = 0.025 + Math.sin(ang) * span * t, cz = side * (0.02 + Math.cos(ang) * span * t);
-      for (let j = 0; j <= 30; j++) {
-        const th = j / 30 * Math.PI * 2, xc = 0.5 * (1 + Math.cos(th));
-        const y = 0.6 * (0.2969 * Math.sqrt(xc) - 0.126 * xc - 0.3516 * xc * xc + 0.2843 * xc ** 3 - 0.1015 * xc ** 4) * c * (th <= Math.PI ? 1 : -1);
-        r.push([le + xc * c, cy + Math.cos(ang) * y, cz - side * Math.sin(ang) * y]);
-      }
-      panel.push(r);
-    }
-    add(gkLoft(panel, tailMat), 0, 0.05, side * 0.08);
+  // Kuyruk (tipi ve ölçüleri ortak geometriden)
+  const tr = k.root / 1000, rootLE = X(P.L - (k.tx ?? 20)) - tr;
+  window.parent.GKGEO(P).filter(f => f.part === 'tail').forEach(f => {
+    add(gkLoft([[f.p[0], f.p[3]], [f.p[1], f.p[2]]].map(r => r.map(v => [X(v[0]), v[2] / 1000, v[1] / 1000])), tailMat), 0, 0.05, Math.sign(f.p[0][1] + f.p[2][1]) * 0.08);
   });
   // İtici motor + iki palli pervane
   const R = P.propD / 2000, mx = X(P.L);
@@ -2398,7 +2386,11 @@ function setAppMode(mode) {
 }
 
 function updateConfig(key, value) {
-  if (P.model === 'goksel') P.model = ''; // hazır mimari seçilirse Göksel modundan çık
+  if (P.model === 'goksel') { // Göksel'de yalnız kuyruk tipi değişir; uçağın geri kalanı korunur
+    if (key !== 'tail') { alert('Göksel modelinde kanat ve gövdeyi "Göksel düzenle" panelinden değiştirin.'); return; }
+    const gt = { std: 'std', v_tail: 'vtail', inv_v: 'ivtail', h_tail: 'htail', t_tail: 'ttail' }[value];
+    P.gk = Object.assign({}, GK_DEF, P.gk, { tailType: gt });
+  }
   state[key] = value;
   if (key === 'fuselage') {
     const fRev = { twin_boom: 'twin', tractor_boom: 'conv', bwb: 'bwb', cyl: 'cyl' };

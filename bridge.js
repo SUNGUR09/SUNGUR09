@@ -2,6 +2,26 @@
 window.PAYLAS={P:null,C:[],calc:null};
 let currentTab='v2',lastBroadcastSig='';
 window.RUZGAR={speed:6,angle:90,gust:2.5,turb:6};
+/* Göksel geometrisi: tüm sekmeler aynı kaynaktan çizer. mm; x burundan geriye, y açıklık, z yukarı */
+window.GKGEO=function(P){
+  const k=Object.assign({w:160,h:160,nose:.18,cone:.34,maxAt:35,dih:.9,wash:0,inc:0,panel:500,root:300,tip:200,ang:36.8,tx:20,wing:'#3a3f46',body:'#24272c',tail:'#14b866'},P.gk);
+  const q=[],loft=(R,col,part)=>{for(let i=0;i<R.length-1;i++)for(let j=0;j<R[i].length-1;j++)q.push({p:[R[i][j],R[i+1][j],R[i+1][j+1],R[i][j+1]],col,part});};
+  const foil=(le,y,z,c,tc,ny,nz,tw)=>{const r=[];for(let j=0;j<=16;j++){const th=j/16*2*Math.PI,x=.5*(1+Math.cos(th)),t=5*tc*c*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1015*x**4)*(th<=Math.PI?1:-1);r.push([le+x*c,y+ny*t,z+nz*t-(x-.28)*c*Math.sin(tw||0)]);}return r;};
+  const u0=k.maxAt/100,body=[];
+  for(let i=0;i<=20;i++){const u=i/20,s=u<=u0?k.nose+(1-k.nose)*Math.sin(u/u0*Math.PI/2):1-(1-k.cone)*Math.pow((u-u0)/(1-u0),1.6),r=[];
+    for(let j=0;j<=16;j++){const a=j/16*2*Math.PI;r.push([u*P.L,Math.cos(a)*k.w/2*s,Math.sin(a)*k.h/2*s]);}body.push(r);}
+  loft(body,k.body,'body');
+  const hb=P.b/2,D=Math.PI/180;
+  for(const s of [-1,1]){const R=[];for(let i=0;i<=6;i++){const t=i/6;R.push(foil(P.xw+hb*Math.tan(P.sw*D)*t,s*hb*t,20+hb*Math.tan(k.dih*D)*t,P.cr+(P.ct-P.cr)*t,P.tc||.12,0,1,(k.inc-k.wash*t)*D));}loft(R,k.wing,'wing');}
+  const type=k.tailType||'vtail',a=k.ang*D,le=P.L-k.tx-k.root,sh=k.root-k.tip;
+  const fin=(y0,z0,y1,z1,dx)=>{const dy=y1-y0,dz=z1-z0,n=Math.hypot(dy,dz)||1;loft([0,.5,1].map(t=>foil(le+(dx||0)+sh*t,y0+dy*t,z0+dz*t,k.root-sh*t,.12,-dz/n,dy/n)),k.tail,'tail');};
+  const sp=k.panel*Math.cos(a),hh=k.panel*Math.sin(a);
+  if(type==='vtail'||type==='ivtail'){const d=type==='vtail'?1:-1;for(const s of [-1,1])fin(s*20,d*25,s*(20+sp),d*(25+hh));}
+  else if(type==='htail'){for(const s of [-1,1]){fin(0,0,s*sp,0);fin(s*sp,-hh*.3,s*sp,hh*.7,sh);}}
+  else{const top=type==='ttail'?25+hh:0;fin(0,25,0,25+hh);for(const s of [-1,1])fin(0,top,s*sp,top,type==='ttail'?sh:0);}
+  const r=P.propD/2;q.push({p:[[P.L+40,-14,-r],[P.L+40,14,-r],[P.L+40,14,r],[P.L+40,-14,r]],col:'#111111',part:'prop'});
+  return q;
+};
 const moduleKeys=['v2','gemini','render'];
 const loaded={v2:false,gemini:false,render:false};
 let latestPayload=null;
@@ -245,7 +265,7 @@ function report(){const P=window.PAYLAS.P,el=box.querySelector('#gkm');if(!el)re
 function draw(){
   const P=window.PAYLAS.P;
   if(!P||P.model!=='goksel'){box.innerHTML='Göksel modeli şu an etkin değil.<br><button id="gkl" style="margin-top:8px;padding:6px 10px">Göksel’i yükle</button>';
-    box.querySelector('#gkl').onclick=()=>{showApp('render');const f=document.getElementById('frame-render');const t=setInterval(()=>{const x=f.contentWindow;if(x&&x.gkLoad&&x.document.readyState==='complete'){clearInterval(t);setTimeout(()=>{x.gkLoad();draw();},300);}},200);};return;}
+    box.querySelector('#gkl').onclick=()=>{const prev=currentTab;showApp('render');const f=document.getElementById('frame-render');const t=setInterval(()=>{const x=f.contentWindow;if(x&&x.gkLoad&&x.document.readyState==='complete'){clearInterval(t);setTimeout(()=>{x.gkLoad();showApp(prev);draw();},300);}},200);};return;}
   const k=get();
   box.innerHTML='<div id="gkm"></div>'+G.map(([title,f],i)=>`<details ${i?'':'open'}><summary style="margin:8px 0;font-weight:600">${title}</summary>`+f.map(([src,key,l,min,max,st])=>{const v=src==='P'?P[key]:k[key];
     return min===undefined?`<label>${l} <input type="color" data-s="${src}" data-k="${key}" value="${v}"></label>`:`<label style="display:block">${l}: <b>${v}</b><input type="range" style="width:100%" data-s="${src}" data-k="${key}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;}).join('')+

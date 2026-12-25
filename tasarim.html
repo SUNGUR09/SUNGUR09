@@ -465,7 +465,7 @@ code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:rgba(148
         </ul>
       </div>
     </div>
-    <small>Menteşe momenti maksimum hızda (itki–sürükleme dengesi) |Ch| = |Ch<sub>α</sub>|·α + |Ch<sub>δ</sub>|·δ ile, kuyrukta q·0.9 ile hesaplanır; servo torku ×2 emniyet, 1:1 kumanda kolu oranı varsayımıyla verilir.</small>
+    <small>Menteşe momenti maksimum hızda (itki–sürükleme dengesi) |Ch| = |Ch<sub>α</sub>|·α + |Ch<sub>δ</sub>|·δ ile, kuyrukta q·0.9 ile hesaplanır; servo torku ×2 emniyet, 1:1 kumanda kolu oranı varsayımıyla verilir.<br><b>Semboller:</b> Ch: menteşe momenti katsayısı; Ch<sub>α</sub>: hücum açısına bağlı değişimi; Ch<sub>δ</sub>: kumanda sapmasına bağlı değişimi; α: hücum açısı; δ: kumanda yüzeyi sapma açısı; q: dinamik basınç.</small>
 
     <h3>Üretim &amp; Rapor Çıktıları</h3>
     <div class="row" style="max-width:900px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
@@ -490,11 +490,11 @@ code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:rgba(148
 
     <h3>KTR Raporunda Sunulacak Temel Denklemler</h3>
     <ul>
-      <li><b>Kanat Alanı &amp; Narinlik:</b> $S = b\cdot(c_r+c_t)/2$, $\text{AR} = b^2/S$, koniklik oranı $\lambda = c_t/c_r$</li>
-      <li><b>Ortalama Aerodinamik Kord (MAC):</b> $\text{MAC} = \frac{2}{3}c_r\frac{1+\lambda+\lambda^2}{1+\lambda}$; Aerodinamik Merkez $\text{AM} \approx \%25\,\text{MAC}$</li>
-      <li><b>Kanat Kökü Eğilme &amp; Emniyet Katsayısı:</b> $M_{\text{root}} = F_w \cdot y_{cp}$, $\sigma_{\max} = \frac{M_{\text{root}}\cdot r_{\text{dış}}}{I}$, $\text{FoS} = \frac{\sigma_{\text{izin}}}{\sigma_{\max}}$, $\delta_{\text{tip}} \approx \frac{F_w (b/2)^3}{8 E I}$</li>
-      <li><b>İt dalaşı Dönüş Performansı:</b> $R = \frac{V^2}{g\sqrt{n^2-1}}$, $\omega = \frac{g\sqrt{n^2-1}}{V}$, yatış açısı $\phi = \arccos(1/n)$</li>
-      <li><b>Statik Marj &amp; Kuyruk Hacmi:</b> $\text{SM} = \frac{x_{\text{NP}}-x_{\text{CG}}}{\text{MAC}}$ (hedef $\%5\text{--}15$); $S_h = \frac{V_h\,\text{MAC}\,S}{l_t}$, $S_v = \frac{V_v\,b\,S}{l_t}$</li>
+      <li><b>Kanat Alanı &amp; Narinlik:</b> $S = b\cdot(c_r+c_t)/2$, $\text{AR} = b^2/S$, koniklik oranı $\lambda = c_t/c_r$<small style="display:block;margin:2px 0 10px;opacity:.85"><b>Semboller:</b> $S$: kanat alanı; $b$: kanat açıklığı (uçtan uca); $c_r$: kök veter; $c_t$: uç veter; $\text{AR}$: açıklık oranı (narinlik); $\lambda$: koniklik oranı.</small></li>
+      <li><b>Ortalama Aerodinamik Kord (MAC):</b> $\text{MAC} = \frac{2}{3}c_r\frac{1+\lambda+\lambda^2}{1+\lambda}$; Aerodinamik Merkez $\text{AM} \approx \%25\,\text{MAC}$<small style="display:block;margin:2px 0 10px;opacity:.85"><b>Semboller:</b> $\text{MAC}$: ortalama aerodinamik veter; $c_r$: kök veter; $\lambda$: koniklik oranı ($c_t/c_r$); $\text{AM}$: aerodinamik merkez.</small></li>
+      <li><b>Kanat Kökü Eğilme &amp; Emniyet Katsayısı:</b> $F_w = |n|\,m g/2$, $y_{cp} = \frac{4}{3\pi}\cdot\frac{b}{2}$, $M_{\text{root}} = F_w\,y_{cp}$, $\sigma_b = \frac{M_{\text{root}}\,r_{\text{dış}}}{I}$, $\tau = \frac{T\,r_{\text{dış}}}{J}$, $T = 0.25\,F_w\,\text{MAC}$, $\sigma_{\max} = \sqrt{\sigma_b^2+3\tau^2}$, $\text{FoS} = \frac{\sigma_{\text{izin}}}{\sigma_{\max}}$, $\delta_{\text{tip}} \approx k\,\frac{F_w (b/2)^3}{E I}$<small style="display:block;margin:2px 0 10px;opacity:.85"><b>Semboller:</b> $F_w$: tek kanada gelen yük (N); $n$: yük katsayısı (G); $m$: uçak kütlesi (kg); $g$: yerçekimi (9.81 m/s²); $b$: kanat açıklığı; $y_{cp}$: yük merkezinin kökten uzaklığı; $M_{\text{root}}$: kök eğilme momenti; $\sigma_b$: eğilme gerilmesi; $\tau$: burulma kayma gerilmesi; $T$: burulma momenti; $\text{MAC}$: ortalama aerodinamik veter; $r_{\text{dış}}$: seren dış yarıçapı; $I$: alan atalet momenti; $J$: polar atalet momenti; $\sigma_{\max}$: eşdeğer (von Mises) gerilme; $\sigma_{\text{izin}}$: malzeme dayanımı; $\text{FoS}$: emniyet katsayısı; $\delta_{\text{tip}}$: uç sehimi; $k$: kanat tipine göre sehim katsayısı (trapez 1/10); $E$: elastisite modülü.</small></li>
+      <li><b>İt dalaşı Dönüş Performansı:</b> $R = \frac{V^2}{g\sqrt{n^2-1}}$, $\omega = \frac{g\sqrt{n^2-1}}{V}$, yatış açısı $\phi = \arccos(1/n)$<small style="display:block;margin:2px 0 10px;opacity:.85"><b>Semboller:</b> $R$: dönüş yarıçapı; $V$: hız; $g$: yerçekimi ivmesi; $n$: yük katsayısı (G); $\omega$: dönüş hızı (rad/s); $\phi$: yatış açısı.</small></li>
+      <li><b>Statik Marj &amp; Kuyruk Hacmi:</b> $\text{SM} = \frac{x_{\text{NP}}-x_{\text{CG}}}{\text{MAC}}$ (hedef $\%5\text{--}15$); $S_h = \frac{V_h\,\text{MAC}\,S}{l_t}$, $S_v = \frac{V_v\,b\,S}{l_t}$<small style="display:block;margin:2px 0 10px;opacity:.85"><b>Semboller:</b> $\text{SM}$: statik marj; $x_{\text{NP}}$: nötr noktanın konumu; $x_{\text{CG}}$: ağırlık merkezinin konumu; $\text{MAC}$: ortalama aerodinamik veter; $S_h, S_v$: yatay ve dikey kuyruk alanı; $V_h, V_v$: yatay ve dikey kuyruk hacim katsayısı; $S$: kanat alanı; $b$: kanat açıklığı; $l_t$: kuyruk moment kolu.</small></li>
     </ul>
   </div>
 </section>

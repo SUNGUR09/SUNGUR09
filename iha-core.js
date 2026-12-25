@@ -296,13 +296,13 @@ function calcForMaterials(P,C,wingKey,sparKey,fusKey){
   const F_half=0.5*Math.abs(gLoad)*Wn;
   const Fw=F_half;
   const yCpMm=(4/(3*Math.PI))*halfSpanMm;
-  const MrootNmm=(2/Math.PI)*F_half*yCpMm;
+  const MrootNmm=F_half*yCpMm;
   const sigmaBend=(MrootNmm*(dOut/2))/I;
   const T_Nmm=Fw*0.25*mac;
   const tauMax=(T_Nmm*(dOut/2))/J;
   const sigmaMax=Math.sqrt(sigmaBend*sigmaBend+3*tauMax*tauMax);
   const fos=sigmaMax>0.01?(mat.s/sigmaMax):999;
-  const deflKMap={rect:1/8,elip:(5*Math.PI)/192,trap:1/10,ok:1/3,fok:1/3,delta:1/10,cranked:1/10};
+  const deflKMap={rect:1/8,elip:0.0967,trap:1/10,ok:1/3,fok:1/3,delta:1/10,cranked:1/10};
   const deflK=deflKMap[P.wt]||(1/8);
   const tipDeflMm=(deflK*Fw*Math.pow(halfSpanMm,3))/(mat.E*I);
   const signedDeflMm=(gLoad>=0?1:-1)*tipDeflMm;

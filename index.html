@@ -365,13 +365,13 @@ function calcForMaterials(P,C,wingKey,sparKey,fusKey){
   const F_half=0.5*Math.abs(gLoad)*Wn;
   const Fw=F_half;
   const yCpMm=(4/(3*Math.PI))*halfSpanMm;
-  const MrootNmm=(2/Math.PI)*F_half*yCpMm;
+  const MrootNmm=F_half*yCpMm;
   const sigmaBend=(MrootNmm*(dOut/2))/I;
   const T_Nmm=Fw*0.25*mac;
   const tauMax=(T_Nmm*(dOut/2))/J;
   const sigmaMax=Math.sqrt(sigmaBend*sigmaBend+3*tauMax*tauMax);
   const fos=sigmaMax>0.01?(mat.s/sigmaMax):999;
-  const deflKMap={rect:1/8,elip:(5*Math.PI)/192,trap:1/10,ok:1/3,fok:1/3,delta:1/10,cranked:1/10};
+  const deflKMap={rect:1/8,elip:0.0967,trap:1/10,ok:1/3,fok:1/3,delta:1/10,cranked:1/10};
   const deflK=deflKMap[P.wt]||(1/8);
   const tipDeflMm=(deflK*Fw*Math.pow(halfSpanMm,3))/(mat.E*I);
   const signedDeflMm=(gLoad>=0?1:-1)*tipDeflMm;
@@ -10256,6 +10256,48 @@ function save(name,pts){const a=document.createElement('a');a.href=URL.createObj
 const svg=(pts,w,h,y0)=>`<svg viewBox="0 ${y0} ${w} ${h}" style="width:100%;max-height:150px"><polyline fill="none" stroke="#38bdf8" stroke-width="${w/500}" points="${pts.map(q=>q[0]+','+(-q[1])).join(' ')}"/></svg>`;
 const sec=(h,rows)=>`<h3>${h}</h3><table style="width:100%;border-collapse:collapse">${rows.map(r=>`<tr style="border-bottom:1px solid #2b3d59"><td>${r[0]}</td><td><code>${r[1]}</code></td><td style="text-align:right">${r[2]||''}</td></tr>`).join('')}</table>`;
 let v={m:2,p:40,t:12,tt:9,d:150,n:2,th:20,U:7};
+const M_=`6. Kütle ve performans
+S yapı|m = ρA·(2.15S) + ρA,g·(1.8(Sh+Sv)+0.135L)·kg; seren = π/4(D²−d²)·1.05b·ρ
+Ağırlık merkezi|xcg = Σmᵢxᵢ / Σmᵢ
+Kanat yükü, itki/ağırlık|W/S = m/S, T/W
+L/D, sürükleme|L/D = CL/CD, D = ½ρV²S·CD
+Dönüş|R = V²/(g√(n²−1)), ω = g√(n²−1)/V, nmax = ½ρV²S·CLmax/W
+Yüksek taşıma|CLmax = CL0 + .5δf/40 + .3δs/25 − .35δsp/60
+Ek sürükleme|CD0 = CD0t + .028(δf/40)^1.3 + .008δs/25 + .055δsp/60
+7. Yapı
+Burulma|T = Fw·.25·MAC, τ = T(D/2)/J, J = 2I
+Bileşik gerilme|σvm = √(σ²+3τ²), n_emn = σizin/σvm
+g sınırı|nlim = |n|·n_emn
+Uç sehimi|δ = k·F·(b/2)³/(EI); k: dikdörtgen 1/8, eliptik .0967, trapez/delta .1, ok 1/3
+8. İtki ve güç
+Devir sınırı|nmax = .85·Kv·V/60, V = 3.6·hücre, I ≤ 25C
+İtki, şaft gücü|T = CT ρn²D⁴, P = CP ρn³D⁵
+Katsayılar (yaklaşık model)|CT = .1(.6+.8p/D)(1−J/J0), CP = (.018+.05p/D)(1−.45J/J0), J0 = 1.15p/D, J = V/(nD)
+Akım, süre|I = (P/η+15)/V, t[dk] = .8·mAh/1000/I·60
+9. Servo ve kontrol
+Menteşe momenti|H = Ch·q·Sf·cf, Ch = (.0035α+.0075δ)(cf/c)/.30
+Servo torku|τ[kgf·cm] = 2·H·10.197
+Flap etkinliği|τf = 1.129x^.7567 − .0563x² (x = cf/c)
+Aileron gücü|Clδa = .9·(2a·τf/(Sb))∫c(y)y dy
+Dümen gücü|Cmδe = −Vh·η·at·τf·span oranı; Cnδr = −.95av·τf·Vv
+10. Kararlılık türevleri
+Toplam taşıma eğimi|CLα = aw + at·.9(Sh/S)(1−dε/dα)
+Yunuslama|Cm = Cm,trim − SM·CLα(α−α0) + Cmδe·δe + Cmq·qc/2V
+Sönüm|Cmq = −(2at·.9·Vh·lh/c+.5), Clp = −(aw/12)(1+3λ)/(1+λ)
+Yanal|CYβ = −(.95av·Sv/S+.06), Cnβ = .95av·Vv+.012, Cnr = −(1.9av·Vv·lv/b+.012), Clβ = −(.03+.25CL·tanΛ)
+Sıfır taşıma|α0 = −100·m − .12δf (derece), Cm0 = −2.35m
+Stall karışımı|CL = (1−σ)CLα(α−α0) + σ·1.15 sinα cosα
+Stall sürüklemesi|CD = (1−σ)(CD0+CL²/πeAR) + σ(CD0+1.15 sin²α)
+11. Hareket denklemleri ve atmosfer
+Öteleme|m·dV/dt = R·F_gövde + mg
+Dönme|ṗ = (L+(Iy−Iz)qr)/Ix, q̇ = (M+(Iz−Ix)rp)/Iy, ṙ = (N+(Ix−Iy)pq)/Iz
+Euler açıları|φ̇ = p+(q sinφ+r cosφ)tanθ, θ̇ = q cosφ−r sinφ, ψ̇ = (q sinφ+r cosφ)/cosθ
+Akış açıları|α = atan(w/u), β = asin(v/V)
+Yoğunluk|ρ = 1.225(1−2.2558·10⁻⁵h)^4.2559
+Sayısal çözüm|RK4 (240 Hz); nötr nokta ayrıca girdap kafes (VLM) yöntemiyle`;
+let extra='',rows=[],head='';
+const flush=()=>{if(head)extra+=sec(head,rows);rows=[];};
+M_.split('\n').forEach(l=>{if(l.includes('|')&&/^[^|]+\|/.test(l)&&!/^\d+\. /.test(l)){const i=l.indexOf('|');rows.push([l.slice(0,i).replace('S yapı','Yapı kütlesi'),l.slice(i+1)]);}else{flush();head=l;}});flush();
 function draw(){
  const s=window.IHA_CORE.state,P=s.P,c=s.calc;
  const close='<button class="tab-button" id="pf-x">Kapat</button>';
@@ -10264,13 +10306,12 @@ function draw(){
  const a=2*PI*c.AR/(2+Math.sqrt(4+c.AR**2*(1+Math.tan((+P.sw||0)*PI/180)**2)));
  const mu=2*W/c.S/(1.225*mac*a*9.81),Kg=.88*mu/(5.3+mu),dn=1.225*V*v.U*a*c.S*Kg/(2*W);
  const fr=L/d,Re=1.225*V*(L/1000)/1.81e-5,Cf=.455/Math.log10(Re)**2.58,FF=1+60/fr**3+fr/400;
- const half=.5*Math.abs(c.gLoad)*W,M=half*4/(3*PI)*b/2,fos=c.fos*c.MrootNm/M;
+ const half=.5*Math.abs(c.gLoad)*W,M=half*4/(3*PI)*b/2;
  const wing=naca(v.m/100,v.p/100,v.t/100),tail=naca(0,.4,v.tt/100),body=myring(L,d,v.n,v.th);
  const tp=(S,AR)=>{if(!S)return'kuyruksuz';const bt=Math.sqrt(AR*S),cr=2*S/(bt*1.6);return`açıklık ${f(bt*1000,0)}, kök ${f(cr*1000,0)}, uç ${f(cr*600,0)} mm`;};
  const inp=(k,t)=>`<label style="margin-right:10px">${t} <input data-k="${k}" type="number" value="${v[k]}" style="width:68px"></label>`;
  o.innerHTML=close+`<div style="max-width:900px;margin:auto"><h2>Profil ve formül rehberi</h2>
  <p style="background:#7f1d1d;padding:8px">Bu liste ön tasarım içindir, eksiksiz değildir. Flutter, burkulma, burulma ıraksaması, bağlantı elemanları ve kontrol türevleri burada yok. Uçuştan önce XFLR5 analizi, yük testi ve danışman onayı gerekir.</p>
- <p style="background:#7f1d1d;padding:8px"><b>Hesap motoru uyarısı:</b> 1. sekme kök momentini ${f(c.MrootNm,2)} N·m, emniyet katsayısını ${f(c.fos,2)} gösteriyor. Eliptik yük için doğrusu ${f(M,2)} N·m ve ${f(fos,2)}.</p>
  <p>Sırayla ilerleyin: kanat, kanat profili, yükler, gövde, kuyruk. Uzunlukları 1. sekmeden değiştirin.</p>`
  +sec('1. Kanat planformu',[['Alan','S = b(cr+ct)/2',f(c.S)+' m²'],['Açıklık oranı','AR = b²/S',f(c.AR,2)],['Sivrilme','λ = ct/cr',f(lam,2)],['Ort. aerodinamik veter','MAC = ⅔·cr(1+λ+λ²)/(1+λ)',f(c.mac,0)+' mm'],['MAC konumu','y = b(1+2λ)/(6(1+λ))',f(P.b/6*(1+2*lam)/(1+lam),0)+' mm'],['Yerel veter','c(y) = cr − (cr−ct)·2y/b'],['Reynolds','Re = ρV·MAC/μ',f(c.Re,0)],['Taşıma eğimi (sıkıştırılamaz)','a = 2πAR/(2+√(4+AR²(1+tan²Λ½)))',f(a,2)+' /rad'],['Gereken CL (düz uçuş)','CL = 2W/(ρV²S)',f(c.cl,2)],['Stall hızı','Vs = √(2W/(ρS·CLmax))',f(c.vs,1)+' m/s'],['Sürükleme','CD = CD0 + CL²/(π·e·AR)',f(c.cd,4)]])
  +'<h3>2. Kanat ve kuyruk profili (NACA 4 hane)</h3>'+inp('m','Kamburluk %')+inp('p','Yeri %')+inp('t','Kanat t %')+inp('tt','Kuyruk t %')
@@ -10281,7 +10322,7 @@ function draw(){
  +'<h3>4. Gövde profili (Myring)</h3>'+inp('d','Çap mm')+inp('n','Burun üssü')+inp('th','Kuyruk açısı °')
  +svg(body.concat(body.slice().reverse().map(q=>[q[0],-q[1]])),L,d*1.2,-d*.6)+'<button class="tab-button" id="pf-b">Gövde .dat indir (x, yarıçap mm)</button>'
  +sec('',[['Burun, 0≤x<a','r = D/2·[1−((x−a)/a)²]^(1/n)','a = 0.25L'],['Orta','r = D/2','0.35L'],['Kuyruk, s = x−a−b','r = D/2 − (3D/2c² − tanθ/c)s² + (D/c³ − tanθ/c²)s³','c = 0.40L'],['Süper elips kesit','|y/A|^k + |z/B|^k = 1'],['Narinlik','f = L/D',f(fr,1)],['Sürtünme (türbülanslı)','Cf = .455/(log₁₀Re)^2.58',f(Cf,4)],['Biçim çarpanı','FF = 1 + 60/f³ + f/400',f(FF,2)],['Gövde sürüklemesi','CD = Cf·FF·Q·Swet/S (Q: girişim çarpanı)']])
- +sec('5. Kuyruk',[['Yatay alan','Sh = Vh·MAC·S/lh',f(c.Sh,4)+' m²'],['Dikey alan','Sv = Vv·b·S/lv',f(c.Sv,4)+' m²'],['Yatay ölçü (AR 4, λ 0.6)','bt = √(AR·S), cr = 2S/(bt(1+λ))',tp(c.Sh,4)],['Dikey ölçü (AR 1.5, λ 0.6)','aynı formül',tp(c.Sv,1.5)],['V kuyruk (yaklaşık)','S = Sh+Sv, Γ = atan√(Sv/Sh)',c.Sh?f(Math.atan(Math.sqrt(c.Sv/c.Sh))*180/PI,1)+'°':''],['Downwash (yaklaşık)','dε/dα = 2a/(π·AR)',f(2*a/(PI*c.AR),2)],['Nötr nokta','xnp = xac + MAC·η(at/a)(Sh/S)(lh/MAC)(1−dε/dα)',f(c.xnp,0)+' mm'],['Statik marj','SM = (xnp − xcg)/MAC',f(c.sm*100,1)+' %']])+'</div>';
+ +sec('5. Kuyruk',[['Yatay alan','Sh = Vh·MAC·S/lh',f(c.Sh,4)+' m²'],['Dikey alan','Sv = Vv·b·S/lv',f(c.Sv,4)+' m²'],['Yatay ölçü (AR 4, λ 0.6)','bt = √(AR·S), cr = 2S/(bt(1+λ))',tp(c.Sh,4)],['Dikey ölçü (AR 1.5, λ 0.6)','aynı formül',tp(c.Sv,1.5)],['V kuyruk (yaklaşık)','S = Sh+Sv, Γ = atan√(Sv/Sh)',c.Sh?f(Math.atan(Math.sqrt(c.Sv/c.Sh))*180/PI,1)+'°':''],['Downwash (yaklaşık)','dε/dα = 2a/(π·AR)',f(2*a/(PI*c.AR),2)],['Nötr nokta','xnp = xac + MAC·η(at/a)(Sh/S)(lh/MAC)(1−dε/dα)',f(c.xnp,0)+' mm'],['Statik marj','SM = (xnp − xcg)/MAC',f(c.sm*100,1)+' %']])+extra+'</div>';
  $('pf-x').onclick=()=>o.hidden=true;$('pf-w').onclick=()=>save('kanat_profili',wing);$('pf-t').onclick=()=>save('kuyruk_profili',tail);$('pf-b').onclick=()=>save('govde_profili',body);
  o.querySelectorAll('input').forEach(i=>i.onchange=()=>{const x=+i.value;if(x>0||(x===0&&i.dataset.k==='m')){v[i.dataset.k]=x;const y=o.scrollTop;draw();o.scrollTop=y;}});
 }

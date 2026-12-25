@@ -7,6 +7,7 @@ R = Path(__file__).parent
 rd = lambda p: (R / p).read_text(encoding='utf-8')
 parts = [
     rd('src/shell/head.html'), '\n',
+    '<script id="iha-formul">\n', rd('src/core/formul.js'), '\n</script>\n',
     '<script id="iha-core">\n', rd('src/core/iha-core.js'), '\n</script>\n',
     '<template id="tpl-v2">\n', rd('src/apps/tasarim.html'), '\n</template>\n',
     '<template id="tpl-gemini">\n', rd('src/apps/montaj.html'), '\n</template>\n',

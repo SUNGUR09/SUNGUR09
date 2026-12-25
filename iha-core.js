@@ -4,6 +4,7 @@
    ============================================================ */
 (function(){
 'use strict';
+const {K,V}=window.IHA_F;   // K.O[x]: x formülü soruluyor mu · V(x,değişkenler): kullanıcı formülü ya da varsayılan
 const AF={
   naca2412:['NACA 2412 (Genel amaçlı, dengeli)',1.32,0.120,0.020,0.032],
   clarky:['Clark Y (Düz alt yüzey, kolay üretim)',1.30,0.117,0.034,0.031],
@@ -158,11 +159,11 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- Mini VLM (vortex-lattice): nötr nokta + CLα — kanat/kuyruk, süpürme, sivrilme, downwash doğrudan çözülür ---------- */
 const __vlmCache=new Map();
-function vlmSurface(cr,ct,b,swDeg,x0,ny,nx,z0){
+function vlmSurface(cr,ct,b,swDeg,x0,ny,nx,z0,cf){
   z0=z0||0;
   const hs=b/2,t=Math.tan(swDeg*Math.PI/180),pans=[],ys=[];
   for(let i=0;i<=ny;i++)ys.push(-Math.cos(Math.PI*i/ny)*hs);
-  const le=y=>x0+Math.abs(y)*t,ch=y=>cr+(ct-cr)*Math.abs(y)/hs;
+  const le=y=>x0+Math.abs(y)*t,ch=cf?y=>cf(Math.abs(y)):y=>cr+(ct-cr)*Math.abs(y)/hs;
   for(let i=0;i<ny;i++)for(let j=0;j<nx;j++){
     const y1=ys[i],y2=ys[i+1],f0=j/nx,f1=(j+1)/nx,fa=f0+0.25*(f1-f0),fc=f0+0.75*(f1-f0);
     pans.push({A:[le(y1)+fa*ch(y1),y1,z0],B:[le(y2)+fa*ch(y2),y2,z0],C:[(le(y1)+fc*ch(y1)+le(y2)+fc*ch(y2))/2,(y1+y2)/2,z0]});
@@ -179,9 +180,9 @@ function vlmSeg(a,b2,c){
   return cz/(4*Math.PI*n)*d;                      // yalnız z bileşeni (downwash)
 }
 function vlmNeutral(g){
-  const key=[g.b,g.cr,g.ct,g.sw,g.xw,g.tb||0,g.tc||0,g.tx||0,g.tz||0].map(v=>(+v).toFixed(4)).join('|');
+  const key=[g.b,g.cr,g.ct,g.sw,g.xw,g.tb||0,g.tc||0,g.tx||0,g.tz||0].map(v=>(+v).toFixed(4)).join('|')+(g.ck||'');
   if(__vlmCache.has(key))return __vlmCache.get(key);
-  let pans=vlmSurface(g.cr,g.ct,g.b,g.sw,g.xw,32,3,0);const nW=pans.length;
+  let pans=vlmSurface(g.cr,g.ct,g.b,g.sw,g.xw,32,3,0,g.cf);const nW=pans.length;
   if(g.tb>0&&g.tc>0)pans=pans.concat(vlmSurface(g.tc,g.tc,g.tb,0,g.tx,16,2,g.tz||0.04));  // kuyruk kanat izi düzleminin dışında (eş düzlemlilik sayısal gürültü üretir)
   const n=pans.length,far=1e4,M=[];
   for(let i=0;i<n;i++){
@@ -208,20 +209,28 @@ function vlmNeutral(g){
   if(__vlmCache.size>200)__vlmCache.clear();
   __vlmCache.set(key,res);return res;
 }
+/* c(y) formülü değiştirildiyse yerel veter (m) ve alanı */
+function chordM(P){return K.U.cy?y=>window.IHA_F.view.chord(P,2000*Math.abs(y)/P.b)/1000:null;}
+function chordArea(P){const f=chordM(P);if(!f)return (P.b/1000)*(P.cr+P.ct)/2000;let s=0;for(let i=0;i<100;i++)s+=f(P.b/2000*(i+.5)/100);return s/100*P.b/1000;}
 function calcForMaterials(P,C,wingKey,sparKey,fusKey){
+  const O=K.O,U=K.U;
   const bMm=Math.max(100,P.b),crMm=Math.max(40,P.cr),ctMm=Math.max(10,P.ct);
   const b=bMm/1000,cr=crMm/1000,ct=ctMm/1000;
-  const S=b*(cr+ct)/2,AR=(b*b)/S,l=ctMm/crMm;
-  const mac=(2/3)*crMm*(1+l+l*l)/(1+l); // mm
-  const ym=(bMm/6)*(1+2*l)/(1+l); // mm
+  const S=O.S?V('S',{b,cr,ct,Sc:chordArea(P)}):b*(cr+ct)/2,AR=O.AR?V('AR',{b,S}):(b*b)/S,l=O.lam?V('lam',{ct:ctMm,cr:crMm}):ctMm/crMm;
+  const mac=O.MAC?V('MAC',{cr:crMm,'λ':l}):(2/3)*crMm*(1+l+l*l)/(1+l); // mm
+  const ym=O.ym?V('ym',{b:bMm,'λ':l}):(bMm/6)*(1+2*l)/(1+l); // mm
   const xle=P.xw+ym*Math.tan(P.sw*Math.PI/180); // mm
   const xac=xle+0.25*mac; // mm
   const tailless=(P.fus==='wing'||P.tail==='none');
   const xt=P.L-115; // mm
   const lt=tailless?0:Math.max(60,(xt+25)-xac); // mm
   const tailObj=TT[P.tail]||TT.std;
-  const Sh=tailless?0:((+P.shM2>0)?+P.shM2:(tailObj.vh*(mac/1000)*S)/(lt/1000));   // gerçek kuyruk alanı verilmişse onu kullan
-  const Sv=tailless?0:((+P.svM2>0)?+P.svM2:(tailObj.vv*b*S)/(lt/1000));
+  let Sh=tailless?0:((+P.shM2>0)?+P.shM2:(tailObj.vh*(mac/1000)*S)/(lt/1000));   // gerçek kuyruk alanı verilmişse onu kullan
+  let Sv=tailless?0:((+P.svM2>0)?+P.svM2:(tailObj.vv*b*S)/(lt/1000));
+  if(!tailless){   // gerçek alan verilmişse formüldeki Vh/Vv o alana karşılık gelen değerdir
+    if(O.Sh)Sh=V('Sh',{Vh:(+P.shM2>0)?+P.shM2*(lt/1000)/((mac/1000)*S):tailObj.vh,MAC:mac/1000,S,lh:lt/1000});
+    if(O.Sv)Sv=V('Sv',{Vv:(+P.svM2>0)?+P.svM2*(lt/1000)/(b*S):tailObj.vv,b,S,lv:lt/1000});
+  }
 
   // Malzeme bazlı ayrı Kanat + Gövde + Ana Seren ağırlık hesabı
   const wingMat=AIR_MAT[wingKey]||AIR_MAT.balsa_film;
@@ -233,14 +242,14 @@ function calcForMaterials(P,C,wingKey,sparKey,fusKey){
   const dIn=Math.max(0,dOut-2*tWall);
   const areaSparMm2=(Math.PI/4)*(dOut*dOut-dIn*dIn);
   const sparVolCm3=(areaSparMm2*(bMm*1.05))/1000; // %5 merkez birleşim payı
-  const sparMassG=sparVolCm3*mat.rho;
+  const sparMassG=O.mS?V('mS',{D:dOut,d:dIn,b:bMm,'ρ':mat.rho}):sparVolCm3*mat.rho;
 
   const L_m=Math.max(0.3,P.L/1000);
   const fusMult=P.fus==='twin'?1.24:P.fus==='bwb'?1.12:P.fus==='wing'?0.86:1.0;
   const wingAreaM2=2.15*S;
   const fusAreaM2=(1.8*(Sh+Sv)+0.135*L_m)*fusMult;
-  const wingMassG=wingAreaM2*wingMat.areal;
-  const fusMassG=fusAreaM2*fusMat.areal;
+  const wingMassG=O.mW?V('mW',{'ρA':wingMat.areal,S}):wingAreaM2*wingMat.areal;
+  const fusMassG=O.mF?V('mF',{'ρAg':fusMat.areal,Sh,Sv,L:L_m,kg:fusMult}):fusAreaM2*fusMat.areal;
   const shellMassG=wingMassG+fusMassG;
   const structMassG=Math.round(shellMassG+sparMassG);
 
@@ -250,79 +259,93 @@ function calcForMaterials(P,C,wingKey,sparKey,fusKey){
   const m=totalG/1000;
 
   const cgNum=(activeStructG*(+C[0]?.x||410))+C.slice(1).reduce((a,c)=>a+(+c.g||0)*(+c.x||0),0);
-  const xCG=cgNum/(totalG||1); // mm
+  const xCG=O.xcg?V('xcg',{'Σmx':cgNum,'Σm':totalG||1}):cgNum/(totalG||1); // mm
   const cg=xCG; // mm
 
   // Nötr nokta: kanat + kuyruk kaldırma-eğimi ağırlıklı (downwash'lı) analitik formül — VLM ile doğrulandı.
   // (Eski "k" sezgiseli NP'yi ~%14 MAC fazla arkada veriyordu → CG iyimser çıkıyordu.)
-  let xnp;
+  let xnp,npVars=null;
   if(tailless){xnp=xac+(FU[P.fus]?.k||0)*mac;}
   else{
     const aW=liftSlope(AR,+P.sw||0),aT=liftSlope(4.2,0),eta=0.90;
     // DATCOM downwash gradyanı (kuyruk kanat düzleminde, h=0 → muhafazakâr): AR, sivrilme ve kuyruk mesafesine bağlı
     const lam=Math.max(0.05,ctMm/crMm),KA=1/AR-1/(1+Math.pow(AR,1.7)),Kl=(10-3*lam)/7,KH=1/Math.cbrt(2*Math.max(0.15,lt/bMm)),
-      cs=Math.cos((+P.sw||0)*Math.PI/180),dEps=Math.min(0.7,Math.max(0.1,4.44*Math.pow(KA*Kl*KH*Math.sqrt(cs),1.19)));
+      cs=Math.cos((+P.sw||0)*Math.PI/180);
+    let dEps=Math.min(0.7,Math.max(0.1,4.44*Math.pow(KA*Kl*KH*Math.sqrt(cs),1.19)));
+    if(U.de)dEps=V('de',{a:aW,AR});
     const kt=aT*eta*(Sh/S)*(1-dEps);
+    npVars={a:aW,at:aT,'η':eta,Sh,S,'dε':dEps,xac,lh:xt+25-xac,MAC:mac};
     xnp=(aW*xac+kt*(xt+25))/(aW+kt); // mm (analitik — çapraz kontrol)
   }
   const xnpAnalytic=xnp;
   let npSpreadPctMac=0;
   try{
     const bm=(+P.b||1650)/1000,tbm=tailless?0:Math.sqrt(4.2*Math.max(1e-4,Sh)),tcm=tailless?0:Math.max(1e-4,Sh)/Math.max(1e-4,tbm);
-    const vn=vlmNeutral({b:bm,cr:(+P.cr||260)/1000,ct:(+P.ct||145)/1000,sw:+P.sw||0,xw:(+P.xw||210)/1000,tb:tbm,tc:tcm,tx:tailless?0:(xt+25)/1000-0.25*tcm,tz:Math.max(0.02,+P.tailZ||0.04)});
+    const vn=vlmNeutral({b:bm,cr:(+P.cr||260)/1000,ct:(+P.ct||145)/1000,sw:+P.sw||0,xw:(+P.xw||210)/1000,tb:tbm,tc:tcm,tx:tailless?0:(xt+25)/1000-0.25*tcm,tz:Math.max(0.02,+P.tailZ||0.04),cf:chordM(P),ck:U.cy?window.IHA_F.EX.cy:''});
     if(vn&&isFinite(vn.xnp)){xnp=(tailless?vn.xnpW:vn.xnp)*1000;npSpreadPctMac=100*Math.abs(xnp-xnpAnalytic)/(mac||1);}
   }catch(e){}
+  if(U.a||U.de)xnp=xnpAnalytic;                    // VLM bu iki formülü kullanmaz: değiştirildiyse analitik sonuç geçerli
+  if(O.xnp)xnp=V('xnp',npVars||{a:liftSlope(AR,+P.sw||0),at:0,'η':0.9,Sh:0,S,'dε':0,xac,lh:0,MAC:mac},xnp);
   const k=(xnp-xac)/(mac||1);
-  const sm=(xnp-xCG)/(mac||1);
+  const sm=O.SM?V('SM',{xnp,xcg:xCG,MAC:mac||1}):(xnp-xCG)/(mac||1);
   const flapD=P.flapsOn!==false?Math.max(0,+P.flapDeg||0):0;
   const slatD=P.slatsOn!==false?Math.max(0,+P.slatDeg||0):0;
   const spoilD=P.spoilersOn!==false?Math.max(0,+P.spoilerDeg||0):0;
-  const effClm=Math.max(0.45,P.clm + 0.50*(flapD/40) + 0.30*(slatD/25) - 0.35*(spoilD/60));
-  const effCd0=P.cd0 + 0.028*Math.pow(flapD/40,1.3) + 0.008*(slatD/25) + 0.055*(spoilD/60);
+  const effClm=Math.max(0.45,clMaxOf(P.clm,flapD,slatD,spoilD));
+  const effCd0=cd0Of(P.cd0,flapD,slatD,spoilD);
   const rho=1.225,g=9.81,Wn=m*g;
-  const vs=Math.sqrt(2*Wn/(rho*S*effClm));
-  const cl=2*Wn/(rho*P.V*P.V*S);
-  const cd=effCd0+(cl*cl)/(Math.PI*P.e*AR);
+  const vs=O.Vs?V('Vs',{W:Wn,'ρ':rho,S,CLmax:effClm}):Math.sqrt(2*Wn/(rho*S*effClm));
+  const cl=clOf(Wn,rho,P.V,S);
+  const cd=cdOf(effCd0,cl,P.e,AR);
   const nAbs=Math.max(1.01,Math.abs(+P.n||0));
-  const R=(P.V*P.V)/(g*Math.sqrt(nAbs*nAbs-1));
-  const om=(g*Math.sqrt(nAbs*nAbs-1)/P.V)*180/Math.PI;
-  const nmax=(0.5*rho*P.V*P.V*S*effClm)/(Wn||1);
+  const R=O.R?V('R',{V:+P.V,g,n:nAbs}):(P.V*P.V)/(g*Math.sqrt(nAbs*nAbs-1));
+  const om=(O.om?V('om',{g,n:nAbs,V:+P.V}):g*Math.sqrt(nAbs*nAbs-1)/P.V)*180/Math.PI;
+  const nmax=O.nmax?V('nmax',{'ρ':rho,V:+P.V,S,CLmax:effClm,W:Wn||1}):(0.5*rho*P.V*P.V*S*effClm)/(Wn||1);
 
   // Euler-Bernoulli Ankastre Kiriş + Tam Eliptik İntegral + Burulma (von Mises)
-  const I=Math.max(1,(Math.PI/64)*(Math.pow(dOut,4)-Math.pow(dIn,4)));
-  const J=2*I;
+  const I=Math.max(1,O.I?V('I',{D:dOut,d:dIn}):(Math.PI/64)*(Math.pow(dOut,4)-Math.pow(dIn,4)));
+  const J=O.J?V('J',{I}):2*I;
   const halfSpanMm=Math.max(50,bMm/2);
   const gLoad=isFinite(+P.n)?+P.n:3.5;
-  const F_half=0.5*Math.abs(gLoad)*Wn;
+  const F_half=O.Fw?V('Fw',{n:gLoad,W:Wn}):0.5*Math.abs(gLoad)*Wn;
   const Fw=F_half;
-  const yCpMm=(4/(3*Math.PI))*halfSpanMm;
-  const MrootNmm=F_half*yCpMm;
-  const sigmaBend=(MrootNmm*(dOut/2))/I;
-  const T_Nmm=Fw*0.25*mac;
-  const tauMax=(T_Nmm*(dOut/2))/J;
-  const sigmaMax=Math.sqrt(sigmaBend*sigmaBend+3*tauMax*tauMax);
-  const fos=sigmaMax>0.01?(mat.s/sigmaMax):999;
+  const yCpMm=O.ycp?V('ycp',{b:2*halfSpanMm}):(4/(3*Math.PI))*halfSpanMm;
+  const MrootNmm=O.Mk?V('Mk',{Fw,ycp:yCpMm})*1000:F_half*yCpMm;
+  const sigmaBend=O.sig?V('sig',{M:MrootNmm/1000,D:dOut,I}):(MrootNmm*(dOut/2))/I;
+  const T_Nmm=O.Tb?V('Tb',{Fw,MAC:mac}):Fw*0.25*mac;
+  const tauMax=O.tau?V('tau',{T:T_Nmm,D:dOut,J}):(T_Nmm*(dOut/2))/J;
+  const sigmaMax=O.svm?V('svm',{'σ':sigmaBend,'τ':tauMax}):Math.sqrt(sigmaBend*sigmaBend+3*tauMax*tauMax);
+  const fos=sigmaMax>0.01?(O.FoS?V('FoS',{'σizin':mat.s,'σvm':sigmaMax}):mat.s/sigmaMax):999;
   const deflKMap={rect:1/8,elip:0.0967,trap:1/10,ok:1/3,fok:1/3,delta:1/10,cranked:1/10};
   const deflK=deflKMap[P.wt]||(1/8);
-  const tipDeflMm=(deflK*Fw*Math.pow(halfSpanMm,3))/(mat.E*I);
+  const tipDeflMm=O.del?V('del',{k:deflK,F:Fw,b:2*halfSpanMm,E:mat.E,I}):(deflK*Fw*Math.pow(halfSpanMm,3))/(mat.E*I);
   const signedDeflMm=(gLoad>=0?1:-1)*tipDeflMm;
-  const gLimit=Math.abs(gLoad)*fos;
+  const gLimit=O.nlim?V('nlim',{n:gLoad,n_emn:fos}):Math.abs(gLoad)*fos;
+  const Tkg=P.thr/1000,ld=O.LD?V('LD',{CL:cl,CD:cd}):cl/cd,D=O.Drg?V('Drg',{'ρ':rho,V:+P.V,S,CD:cd}):0.5*rho*P.V*P.V*S*cd;
+  const tw=O.TW?V('TW',{T:Tkg,m:m||1}):Tkg/(m||1),wl=O.WS?V('WS',{m,S}):m/S;
+  const Re=O.Re?V('Re',{'ρ':rho,V:+P.V,MAC:mac/1000,'μ':1.81e-5}):(rho*P.V*(mac/1000))/1.81e-5;
+  const phi=O.phi?V('phi',{n:nAbs}):Math.acos(1/nAbs)*180/Math.PI;
 
   return{
-    S,AR,l,mac,xac,xnp,xnpAnalytic,npSpreadPctMac,xCG,m,cg,sm,vs,cl,cd,ld:cl/cd,D:0.5*rho*P.V*P.V*S*cd,
-    R,om,nmax,tw:(P.thr/1000)/(m||1),wl:m/S,Re:(rho*P.V*(mac/1000))/1.81e-5,
-    Sh,Sv,lt,phi:Math.acos(1/nAbs)*180/Math.PI,xle,xt,tailless,
+    S,AR,l,mac,xac,xnp,xnpAnalytic,npSpreadPctMac,xCG,m,cg,sm,vs,cl,cd,ld,D,
+    R,om,nmax,tw,wl,Re,
+    Sh,Sv,lt,phi,ym,xle,xt,tailless,
     airMat,wingMat,fusMat,mat,dOut,dIn,I,J,Fw,MrootNm:MrootNmm/1000,T_Nm:T_Nmm/1000,
     sigmaBend,tauMax,sigmaMax,fos,tipDeflMm,signedDeflMm,gLimit,gLoad,yCpMm,
     wingMassG,fusMassG,sparMassG,shellMassG,structMassG,nonStructG
   };
 }
 
+/* birden çok yerde kullanılan formüller */
+function clOf(W,rho,V_,S){return K.O.CL?V('CL',{W,'ρ':rho,V:+V_,S}):2*W/(rho*V_*V_*S);}
+function cdOf(CD0,CL,e,AR){return K.O.CD?V('CD',{CD0,CL,e:+e,AR}):CD0+(CL*CL)/(Math.PI*e*AR);}
+function clMaxOf(CL0,f,s,sp){return K.O.CLmax?V('CLmax',{CL0:+CL0,'δf':f,'δs':s,'δsp':sp}):CL0+0.50*(f/40)+0.30*(s/25)-0.35*(sp/60);}
+function cd0Of(CD0t,f,s,sp){return K.O.CD0?V('CD0',{CD0t:+CD0t,'δf':f,'δs':s,'δsp':sp}):CD0t+0.028*Math.pow(f/40,1.3)+0.008*(s/25)+0.055*(sp/60);}
 
 function calcP(P,C){P=withDefaults(P);return calcForMaterials(P,C,P.wingMat,P.mat,P.fusMat);}
-function dragAt(P,c,V){
-  const q=.5*RHO*V*V,W=c.m*G,cl=W/(q*c.S);
-  return q*c.S*(P.cd0+cl*cl/(Math.PI*P.e*c.AR));
+function dragAt(P,c,v){
+  const q=.5*RHO*v*v,W=c.m*G,cl=clOf(W,RHO,v,c.S);
+  return q*c.S*cdOf(+P.cd0,cl,P.e,c.AR);
 }
 
 /* ---------- 1) İTKİ · AKIM · UÇUŞ SÜRESİ · MAKS. HIZ ---------- */
@@ -330,32 +353,34 @@ function propModel(P){
   P=withDefaults(P);
   const D=Math.max(.1,(+P.propD||254)/1000),pitch=Math.max(1,+P.propPitch||6)*.0254,pd=pitch/D;
   const cells=Math.max(1,+P.cells||6),kv=Math.max(50,+P.kv||900),mah=Math.max(100,+P.mah||5000);
-  const Vnom=cells*3.7,Vload=cells*3.6,nMax=.85*kv*Vnom/60; // rps (yükte %85 boşta devir)
+  const Vnom=cells*3.7,Vload=cells*3.6,nMax=K.O.nr?V('nr',{Kv:kv,V:Vnom}):.85*kv*Vnom/60; // rps (yükte %85 boşta devir)
   const eta=.80,Pav=15,Imax=25*mah/1000;                      // ESC+motor verimi, aviyonik W, 25C sürekli
-  const Ct0=.10*(.6+.8*pd),Cp0=.018+.05*pd,J0=1.15*pd;
-  const ct=J=>Ct0*Math.max(0,1-J/J0),cp=J=>Cp0*(1-.45*Math.min(1,J/J0));
+  const Ct0=.10*(.6+.8*pd),Cp0=.018+.05*pd,J0=K.O.J0?V('J0',{p:pitch,D}):1.15*pd;
+  const ct=J=>K.O.CT?V('CT',{p:pitch,D,J,J0}):Ct0*Math.max(0,1-J/J0),cp=J=>K.O.CP?V('CP',{p:pitch,D,J,J0}):Cp0*(1-.45*Math.min(1,J/J0));
+  const adv=(n,v)=>K.O.Jp?V('Jp',{V:v,n,D}):v/(n*D);
   const tScale=(+P.thrustScale>0)?Math.min(2,Math.max(0.3,+P.thrustScale)):1;   // motor tablosu/ölçümle kalibrasyon
-  const thrust=(n,V)=>tScale*ct(V/(n*D))*RHO*n*n*Math.pow(D,4);
-  const pshaft=(n,V)=>cp(V/(n*D))*RHO*Math.pow(n,3)*Math.pow(D,5);
-  const amps=(n,V)=>pshaft(n,V)/(eta*Vload);
+  const thrust=(n,v)=>{const c=ct(adv(n,v));return tScale*(K.O.Tp?V('Tp',{CT:c,'ρ':RHO,n,D}):c*RHO*n*n*Math.pow(D,4));};
+  const pshaft=(n,v)=>{const c=cp(adv(n,v));return K.O.Pp?V('Pp',{CP:c,'ρ':RHO,n,D}):c*RHO*Math.pow(n,3)*Math.pow(D,5);};
+  const amps=(n,v)=>current(pshaft(n,v),0);
+  const current=(P_,Pa)=>K.O.Ia?V('Ia',{P:P_,'η':eta,Pav:Pa,V:Vload}):(P_/eta+Pa)/Vload;
   const nLim=V=>{
     if(amps(nMax,V)<=Imax)return nMax;
     let lo=1,hi=nMax;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(amps(m,V)>Imax)hi=m;else lo=m;}
     return lo;
   };
-  return{D,pitch,pd,cells,kv,mah,Vnom,Vload,nMax,eta,Pav,Imax,Ct0,Cp0,J0,ct,cp,thrust,pshaft,amps,nLim};
+  return{D,pitch,pd,cells,kv,mah,Vnom,Vload,nMax,eta,Pav,Imax,Ct0,Cp0,J0,ct,cp,thrust,pshaft,amps,current,nLim};
 }
 function propulsion(P,c){
   P=withDefaults(P);
-  const {D,pd,cells,kv,mah,Vnom,Vload,nMax,eta,Pav,Imax,J0,thrust,pshaft,amps,nLim}=propModel(P);
+  const {D,pd,cells,kv,mah,Vnom,Vload,nMax,eta,Pav,Imax,J0,thrust,pshaft,amps,current,nLim}=propModel(P);
   const n0=nLim(0),Tst=thrust(n0,0),Ist=amps(n0,0);
   const Dcr=dragAt(P,c,P.V);
   let cruise={ok:false,I:null,t:null,rpm:null,P:null};
   const nLo=P.V/(D*J0)*1.0001;
   if(nLo<nMax&&thrust(nMax,P.V)>=Dcr){
     let lo=nLo,hi=nMax;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(thrust(m,P.V)<Dcr)lo=m;else hi=m;}
-    const n=hi,Pe=pshaft(n,P.V)/eta+Pav,I=Pe/Vload;
-    cruise={ok:true,rpm:n*60,P:Pe,I,t:.8*mah/1000/I*60,thrPct:n/nMax*100};
+    const n=hi,Ps=pshaft(n,P.V),Pe=Ps/eta+Pav,I=current(Ps,Pav),t=K.O.tf?V('tf',{mAh:mah,I}):.8*mah/1000/I*60;
+    cruise={ok:true,rpm:n*60,P:Pe,I,t,thrPct:n/nMax*100};
   }
   let Vmax=0;const Vtop=nMax*D*J0;
   for(let V=Math.max(5,c.vs*1.1);V<Vtop;V+=.25){
@@ -368,15 +393,15 @@ function propulsion(P,c){
 /* ---------- 2) KONTROL YÜZEYLERİ · MENTEŞE MOMENTİ · SERVO TORKU ---------- */
 function servo(P,c,pr){
   P=withDefaults(P);
-  const V=(pr&&pr.Vmax>0)?pr.Vmax:1.3*P.V,q=.5*RHO*V*V;
+  const Vd=(pr&&pr.Vmax>0)?pr.Vmax:1.3*P.V,q=.5*RHO*Vd*Vd;
   const crm=P.cr/1000,ctm=P.ct/1000,hs=P.b/2000;
-  const chordAt=eta=>crm+(ctm-crm)*eta;
+  const cF=chordM(P),chordAt=eta=>cF?cF(eta*hs):crm+(ctm-crm)*eta;
   const SF=2.0;                                   // servo emniyet katsayısı
   const mk=(name,cfc,span,cloc,qloc,alpha,dmax)=>{
     const cf=cfc*cloc,Sf=span*cf,k=cfc/.30;
-    const Ch=.0035*k*alpha+.0075*k*dmax;           // |Ch| = |Ch_a|·α + |Ch_d|·δ  (deg başına)
-    const H=Ch*qloc*Sf*cf;                         // N·m
-    const tq=H*SF*10.197;                      // kgf·cm  (1:1 kol oranı)
+    const Ch=K.O.Ch?V('Ch',{'α':alpha,'δ':dmax,cf,c:cloc}):.0035*k*alpha+.0075*k*dmax;   // |Ch| = |Ch_a|·α + |Ch_d|·δ  (deg başına)
+    const H=K.O.Hm?V('Hm',{Ch,q:qloc,Sf,cf}):Ch*qloc*Sf*cf;                         // N·m
+    const tq=K.O.ts?V('ts',{H}):H*SF*10.197;                      // kgf·cm  (1:1 kol oranı)
     return{name,cf_mm:cf*1000,span_mm:span*1000,Sf_cm2:Sf*1e4,Ch,H_Ncm:H*100,tq_kgcm:tq,rec_kgcm:Math.ceil(tq*2)/2,alpha,delta:dmax};
   };
   const rows=[];
@@ -400,7 +425,7 @@ function servo(P,c,pr){
     rows.push(mk(vt?'Ruddervator (her servo)':'Elevatör',P.eCf,P.eSp*bh*(vt?.5:1),ch,.9*q,8,P.dE));
     if(!vt){const hv=Math.sqrt(1.5*c.Sv),cv=c.Sv/hv;rows.push(mk('Rudder',P.rCf,P.rSp*hv,cv,.9*q,6,P.dR));}
   }
-  return{V,q,SF,rows,tailless:c.tailless};
+  return{V:Vd,q,SF,rows,tailless:c.tailless};
 }
 
 /* ---------- 3) RF PERDELEME UYARISI ---------- */
@@ -448,9 +473,10 @@ function loadFoilDat(text,name){
 function clearFoil(){customFoil=null;}
 function foilPoints(P){
   if(customFoil)return{name:customFoil.name,pts:customFoil.pts,approx:false};
-  const a=AF[P.af]||AF.naca2412,t=a[2],m=a[3],p=.4,N=60,up=[],lo=[];
+  const a=AF[P.af]||AF.naca2412,t=a[2],m=a[3],p=.4,N=60,up=[],lo=[],own=window.IHA_F.view.hasFoil();
   for(let i=0;i<=N;i++){
     const x=(1-Math.cos(Math.PI*i/N))/2;
+    if(own){up.push(window.IHA_F.foilAt(x,true,t,m,p));lo.push(window.IHA_F.foilAt(x,false,t,m,p));continue;}
     const yt=5*t*(.2969*Math.sqrt(x)-.1260*x-.3516*x*x+.2843*x*x*x-.1036*x*x*x*x);
     const yc=m===0?0:(x<p?m/(p*p)*(2*p*x-x*x):m/((1-p)*(1-p))*((1-2*p)+2*p*x-x*x));
     const dy=m===0?0:(x<p?2*m/(p*p)*(p-x):2*m/((1-p)*(1-p))*(p-x));
@@ -468,7 +494,7 @@ function ribDXF(P){
   const layer=(n,col)=>`0\nLAYER\n2\n${n}\n70\n0\n62\n${col}\n6\nCONTINUOUS\n`;
   let yCursor=0;const info=[];
   for(let i=0;i<nSt;i++){
-    const eta=i/(nSt-1),chord=P.cr+(P.ct-P.cr)*eta;
+    const eta=i/(nSt-1),chord=window.IHA_F.view.chord(P,eta)||P.cr+(P.ct-P.cr)*eta;
     const ys=foil.pts.map(p=>p[1]*chord),hMax=Math.max(...ys)-Math.min(...ys),yMax=Math.max(...ys);
     const oy=yCursor-yMax-8,ox=0;
     // dış kontür (kapalı POLYLINE)
@@ -531,16 +557,17 @@ function simPropAt(PM,thr,V){
   return{n,T,I};
 }
 function liftSlope(AR,sweepDeg){
+  if(K.O.a)return V('a',{AR,'Λ':(sweepDeg||0)*Math.PI/180});
   const k=0.95,t=Math.tan((sweepDeg||0)*Math.PI/180);
   return 2*Math.PI*AR/(2+Math.sqrt(4+AR*AR*(1+t*t)/(k*k)));
 }
-function flapTau(x){x=Math.min(0.6,Math.max(0.05,x));return Math.min(0.9,1.129*Math.pow(x,0.7567)-0.0563*x*x);}
+function flapTau(x){x=Math.min(0.6,Math.max(0.05,x));return Math.min(0.9,K.O.tauf?V('tauf',{x}):1.129*Math.pow(x,0.7567)-0.0563*x*x);}
 
 function createFlightSim(P,calcRes,comps){
   P=withDefaults(P);
   const C=(comps&&comps.length)?comps:(state.C||[]);
   const c=calcRes||calcP(P,C);
-  const PM=propModel(P);
+  const PM=propModel(P),O=K.O;
   const m=Math.max(0.3,+c.m||2.5),W=m*G;
   const S=Math.max(0.05,+c.S||0.33),AR=Math.max(2.0,+c.AR||8.0);
   const b=Math.max(0.3,(+P.b||1650)/1000),mac=Math.max(0.05,(+c.mac||200)/1000);
@@ -553,23 +580,24 @@ function createFlightSim(P,calcRes,comps){
   const flapD=P.flapsOn!==false?Math.max(0,+P.flapDeg||0):0;
   const slatD=P.slatsOn!==false?Math.max(0,+P.slatDeg||0):0;
   const spoilD=P.spoilersOn!==false?Math.max(0,+P.spoilerDeg||0):0;
-  const clMax=Math.max(0.5,(+P.clm||1.32)+0.50*(flapD/40)+0.30*(slatD/25)-0.35*(spoilD/60));
-  const cd0=Math.max(0.012,(+P.cd0||0.032)+0.028*Math.pow(flapD/40,1.3)+0.008*(slatD/25)+0.055*(spoilD/60));
+  const clMax=Math.max(0.5,clMaxOf(+P.clm||1.32,flapD,slatD,spoilD));
+  const cd0=Math.max(0.012,cd0Of(+P.cd0||0.032,flapD,slatD,spoilD));
   const eOsw=Math.max(0.5,+P.e||0.84);
   const aWing=liftSlope(AR,sweep);
   const Sh=Math.max(0,+c.Sh||0),Sv=Math.max(0,+c.Sv||0),lt=Math.max(0.05,(+c.lt||400)/1000);
   const ARt=4.2,ARv=1.5,aT=liftSlope(ARt,0),aV=liftSlope(ARv,0);
   const etaT=0.90;
-  const downwash=Math.min(0.6,2*aWing/(Math.PI*AR));
-  const clAlpha=aWing+(tailless?0:aT*etaT*(Sh/S)*(1-downwash));   // uçak toplam CLα [1/rad]
+  const downwash=O.de?V('de',{a:aWing,AR}):Math.min(0.6,2*aWing/(Math.PI*AR));
+  const clAlpha=O.CLa?V('CLa',{aw:aWing,at:tailless?0:aT,Sh,S,'dε':downwash}):aWing+(tailless?0:aT*etaT*(Sh/S)*(1-downwash));   // uçak toplam CLα [1/rad]
   const afEntry=AF[P.af]||AF.naca2412,camber=afEntry?afEntry[3]:0.02;
-  const alpha0=(-100*camber-0.12*flapD)*Math.PI/180;              // sıfır-taşıma açısı
+  const alpha0=(O.al0?V('al0',{m:camber,'δf':flapD}):-100*camber-0.12*flapD)*Math.PI/180;              // sıfır-taşıma açısı
   const sgn=Math.sign;
   // Akış ayrılması (Beard–McLain karışımı). αs, eğrinin tepe CL'si CLmax olacak biçimde çözülür.
   const M_BL=14;
   function sigma(a,as){const e1=Math.exp(-M_BL*(a-as)),e2=Math.exp(M_BL*(a+as));return(1+e1+e2)/((1+e1)*(1+e2));}
   function clRaw(a,as){
     const s=sigma(a,as),lin=clAlpha*(a-alpha0);
+    if(K.O.CLs)return V('CLs',{'σ':s,'CLα':clAlpha,'α':a,'α0':alpha0});
     return(1-s)*lin+s*(1.15*Math.sin(a)*Math.cos(a));
   }
   let lo=alpha0+0.05,hi=40*Math.PI/180;
@@ -580,10 +608,10 @@ function createFlightSim(P,calcRes,comps){
   const alphaCrit=aPk;                                            // gerçek stall açısı (CLmax noktası)
   function aeroCoef(a){
     const s=sigma(a,alphaS),lin=clAlpha*(a-alpha0);
-    const cl=(1-s)*lin+s*(1.15*Math.sin(a)*Math.cos(a));
+    const cl=K.O.CLs?V('CLs',{'σ':s,'CLα':clAlpha,'α':a,'α0':alpha0}):(1-s)*lin+s*(1.15*Math.sin(a)*Math.cos(a));
     const clA=Math.max(-0.8,Math.min(lin,clMax*1.0));
     const cdAtt=cd0+(clA*clA)/(Math.PI*eOsw*AR);
-    const cd=(1-s)*cdAtt+s*(cd0+1.15*Math.sin(a)*Math.sin(a));
+    const cd=K.O.CDs?V('CDs',{'σ':s,CD0:cd0,CL:clA,e:eOsw,AR,'α':a}):(1-s)*cdAtt+s*(cd0+1.15*Math.sin(a)*Math.sin(a));
     return{cl,cd,lin,s};
   }
 
@@ -609,28 +637,28 @@ function createFlightSim(P,calcRes,comps){
   // elevon geometrisi (aileron yüzeyi) — kuyruksuzda yunuslama kumandası da buradan
   const hs=b/2,crm=(+P.cr||260)/1000,ctm=(+P.ct||145)/1000;
   const e2=0.95,e1=Math.max(0.2,e2-(+P.aSp||0.45));
-  const chordAt=y=>crm+(ctm-crm)*(y/hs);
+  const cF=chordM(P),chordAt=y=>cF?cF(y):crm+(ctm-crm)*(y/hs);
   let intCY=0,intC=0;const NI=40;
   for(let i=0;i<NI;i++){const y=(e1+(e2-e1)*(i+0.5)/NI)*hs,dy=(e2-e1)*hs/NI;intCY+=chordAt(y)*y*dy;intC+=chordAt(y)*dy;}
   const aSec=2*Math.PI*0.9;
-  const ClDa=Math.max(0.02,0.9*(2*aSec*tauA/(S*b))*intCY);          // aileron/elevon roll gücü [1/rad]
+  const ClDa=Math.max(0.02,O.Clda?V('Clda',{a:aSec,'τf':tauA,S,b,Icy:intCY}):0.9*(2*aSec*tauA/(S*b))*intCY);          // aileron/elevon roll gücü [1/rad]
   let CmDe;
   if(tailless){CmDe=-(aSec*tauA*(2*intC)/S)*(0.75)*0.9*0.8;}
-  else{CmDe=-(Vh*etaT*aT*tauE*Math.min(1,Math.max(0.3,+P.eSp||0.9)));if(vt)CmDe*=0.67;}
-  const CmNP0=-2.35*camber;                                         // NP etrafında Cm0 (kanat kambur momenti)
-  const Cmq=tailless?-3.0:-(2*aT*etaT*Vh*(lt/mac)+0.5);
+  else{const so=Math.min(1,Math.max(0.3,+P.eSp||0.9));CmDe=O.Cmde?V('Cmde',{Vh,'η':etaT,at:aT,'τf':tauE,so}):-(Vh*etaT*aT*tauE*so);if(vt)CmDe*=0.67;}
+  const CmNP0=O.Cm0?V('Cm0',{m:camber}):-2.35*camber;                                         // NP etrafında Cm0 (kanat kambur momenti)
+  const Cmq=tailless?-3.0:O.Cmq?V('Cmq',{at:aT,Vh,lh:lt,c:mac}):-(2*aT*etaT*Vh*(lt/mac)+0.5);
   const cmOf=(a,de,qh)=>CmNP-sm*clAlpha*(a-alpha0)+CmDe*de+Cmq*qh;  // doğrusal Cm(α): CG'ye göre
   /* ---- Yanal-yönsel türevler ---- */
-  const CYb=-(aV*0.95*Sv/S+0.06),CYdr=tailless?0:(aV*0.95*tauR*Sv/S);
-  const Cnb=Math.max(0.012,aV*0.95*Vv+0.012);
-  const Cnr=-(2*aV*0.95*Vv*(lt/b)+0.012);
-  const CnDr=tailless?-0.01:-(aV*0.95*tauR*Vv*Math.min(1,Math.max(0.3,+P.rSp||0.9)));
-  const Clp=-(aWing/12)*(1+3*(ctm/crm))/(1+(ctm/crm));
+  const CYb=O.CYb?V('CYb',{av:aV,Sv,S}):-(aV*0.95*Sv/S+0.06),CYdr=tailless?0:(aV*0.95*tauR*Sv/S);
+  const Cnb=Math.max(0.012,O.Cnb?V('Cnb',{av:aV,Vv}):aV*0.95*Vv+0.012);
+  const Cnr=O.Cnr?V('Cnr',{av:aV,Vv,lv:lt,b}):-(2*aV*0.95*Vv*(lt/b)+0.012);
+  const rso=Math.min(1,Math.max(0.3,+P.rSp||0.9)),CnDr=tailless?-0.01:O.Cndr?V('Cndr',{av:aV,'τf':tauR,Vv,so:rso}):-(aV*0.95*tauR*Vv*rso);
+  const Clp=O.Clp?V('Clp',{aw:aWing,'λ':ctm/crm}):-(aWing/12)*(1+3*(ctm/crm))/(1+(ctm/crm));
   const tanSw=Math.tan(sweep*Math.PI/180);
 
   /* ---- Çalışma noktası (trim) ---- */
   const rho0=RHO;
-  const Vmin=Math.sqrt(2*W/(rho0*S*clMax));
+  const Vmin=O.Vs?V('Vs',{W,'ρ':rho0,S,CLmax:clMax}):Math.sqrt(2*W/(rho0*S*clMax));
   const V0=Math.max(+P.V||22,1.15*Vmin);
   const q0=0.5*rho0*V0*V0,clTrim=W/(q0*S);
   const alphaTrim=alpha0+clTrim/clAlpha;
@@ -719,32 +747,34 @@ function createFlightSim(P,calcRes,comps){
     const vax=Xv[3]-wind[0],vay=Xv[4]-wind[1],vaz=Xv[5]-wind[2];
     const ub=R[0][0]*vax+R[1][0]*vay+R[2][0]*vaz,vb=R[0][1]*vax+R[1][1]*vay+R[2][1]*vaz,wb=R[0][2]*vax+R[1][2]*vay+R[2][2]*vaz;
     const Va=Math.max(2.0,Math.sqrt(ub*ub+vb*vb+wb*wb));
-    const alpha=Math.atan2(wb,Math.max(0.5,ub)),beta=Math.asin(Math.max(-1,Math.min(1,vb/Va)));
-    const hh=Math.max(0,-Xv[2]),rho=RHO*Math.pow(Math.max(0.5,1-2.2558e-5*hh),4.2559);
+    const O=K.O,ubx=Math.max(0.5,ub);
+    const alpha=O.alp?V('alp',{w:wb,u:ubx}):Math.atan2(wb,ubx),beta=O.bet?V('bet',{v:vb,V:Va}):Math.asin(Math.max(-1,Math.min(1,vb/Va)));
+    const hh=Math.max(0,-Xv[2]),rho=O.rhoh?V('rhoh',{h:hh}):RHO*Math.pow(Math.max(0.5,1-2.2558e-5*hh),4.2559);
     const qd=0.5*rho*Va*Va;
     const ac=aeroCoef(alpha);
     const p=Xv[9],q=Xv[10],r=Xv[11];
     const ph=p*b/(2*Va),qh=q*mac/(2*Va),rh=r*b/(2*Va);
-    const clBeta=-(0.03+0.25*Math.max(0,ac.lin)*tanSw);
+    const clBeta=O.Clb?V('Clb',{CL:Math.max(0,ac.lin),'Λ':sweep*Math.PI/180}):-(0.03+0.25*Math.max(0,ac.lin)*tanSw);
     const CY=CYb*beta+CYdr*u.dr;
     const Cl=clBeta*beta+Clp*ph+0.25*ac.cl*rh+ClDa*u.da+0.1*Math.abs(CnDr)*u.dr*0;
-    const Cm=CmNP-sm*clAlpha*(alpha-alpha0)+CmDe*u.de+Cmq*qh;
+    const Cm=O.Cm?V('Cm',{Cmt:CmNP,SM:sm,'CLα':clAlpha,'α':alpha,'α0':alpha0,'Cmδe':CmDe,'δe':u.de,Cmq,q,c:mac,V:Va}):CmNP-sm*clAlpha*(alpha-alpha0)+CmDe*u.de+Cmq*qh;
     const Cn=Cnb*beta+Cnr*rh-0.125*ac.cl*ph-0.2*ac.cl*ClDa*u.da+CnDr*u.dr;
     const L=qd*S*ac.cl,D=qd*S*ac.cd,Y=qd*S*CY,T=u.T;
     const dx=-vax/Va,dy=-vay/Va,dz=-vaz/Va;
     // gövde eksenine çevir: drag yönü = -va_b/Va
     const dbx=-ub/Va,dby=-vb/Va,dbz=-wb/Va;
     const Fx=D*dbx+L*Math.sin(alpha)+T,Fy=D*dby+Y,Fz=D*dbz-L*Math.cos(alpha);
-    const ax=(R[0][0]*Fx+R[0][1]*Fy+R[0][2]*Fz)/m,ay=(R[1][0]*Fx+R[1][1]*Fy+R[1][2]*Fz)/m,az=(R[2][0]*Fx+R[2][1]*Fy+R[2][2]*Fz)/m+G;
+    const acc=(i,gz)=>{const F=R[i][0]*Fx+R[i][1]*Fy+R[i][2]*Fz;return O.acc?V('acc',{F,m,gz}):F/m+gz;};
+    const ax=acc(0,0),ay=acc(1,0),az=acc(2,G);
     const Lm=qd*S*b*Cl,Mm=qd*S*mac*Cm,Nm=qd*S*b*Cn;
     const ph_=Xv[6],th=Xv[7];
-    const tth=Math.tan(Math.max(-1.4,Math.min(1.4,th))),cth=Math.max(0.05,Math.cos(th));
+    const thc=Math.max(-1.4,Math.min(1.4,th)),tth=Math.tan(thc),cth=Math.max(0.05,Math.cos(th));
     out[0]=Xv[3];out[1]=Xv[4];out[2]=Xv[5];
     out[3]=ax;out[4]=ay;out[5]=az;
-    out[6]=p+(q*Math.sin(ph_)+r*Math.cos(ph_))*tth;
-    out[7]=q*Math.cos(ph_)-r*Math.sin(ph_);
-    out[8]=(q*Math.sin(ph_)+r*Math.cos(ph_))/cth;
-    out[9]=(Lm+(Iy-Iz)*q*r)/Ix;out[10]=(Mm+(Iz-Ix)*r*p)/Iy;out[11]=(Nm+(Ix-Iy)*p*q)/Iz;
+    out[6]=O.fd?V('fd',{p,q,r,'φ':ph_,'θ':thc}):p+(q*Math.sin(ph_)+r*Math.cos(ph_))*tth;
+    out[7]=O.thd?V('thd',{q,r,'φ':ph_}):q*Math.cos(ph_)-r*Math.sin(ph_);
+    out[8]=O.psd?V('psd',{q,r,'φ':ph_,'θ':thc}):(q*Math.sin(ph_)+r*Math.cos(ph_))/cth;
+    out[9]=O.pd?V('pd',{L:Lm,Ix,Iy,Iz,q,r}):(Lm+(Iy-Iz)*q*r)/Ix;out[10]=O.qd?V('qd',{M:Mm,Ix,Iy,Iz,p,r}):(Mm+(Iz-Ix)*r*p)/Iy;out[11]=O.rd?V('rd',{N:Nm,Ix,Iy,Iz,p,q}):(Nm+(Ix-Iy)*p*q)/Iz;
     return{Va,alpha,beta,cl:ac.cl,cd:ac.cd,s:ac.s,L,D,T,n:(L*Math.cos(alpha)+T*Math.sin(alpha))/W,CL:ac.cl};
   }
   function rk4(Xv,h,u,wind){
@@ -825,7 +855,7 @@ function createFlightSim(P,calcRes,comps){
 
   function step(dt){
     dt=Math.min(0.05,Math.max(0.002,dt||(1/60)));
-    const hSub=1/240,nSub=Math.max(1,Math.round(dt/hSub)),h=dt/nSub;
+    const hSub=1/(K.O.hz?Math.max(60,Math.min(2000,V('hz',{}))):240),nSub=Math.max(1,Math.round(dt/hSub)),h=dt/nSub;
     for(let k=0;k<nSub;k++){
       // türbülans (Gauss–Markov, Dryden benzeri)
       const sig=0.08*st.windSpeed+0.15,Lt=30,tau=Lt/Math.max(8,last.Va);
@@ -901,6 +931,51 @@ function createFlightSim(P,calcRes,comps){
   return{state:st,reset,triggerGust,step,report,trimFor};
 }
 
-window.IHA_CORE={tables:{AF,AIR_MAT,MAT,FU,TT},defaults,withDefaults,calcForMaterials,calc:calcP,propulsion,propModel,servo,rf,RF_MSG,createFlightSim,
+/* ---------- 7) RÜZGÂR ETKİSİ (1. sekme) ---------- */
+function wind(P,c,W,angDeg,Ug,turbPct){
+  const O=K.O,rho=1.225,v=Math.max(1,+P.V||22),psi=angDeg*Math.PI/180,Wc=W*Math.sin(psi);
+  const V_eff=O.Vef?V('Vef',{V:v,W,'ψ':psi}):Math.sqrt(v*v+Wc*Wc);
+  const dAlphaDeg=(O.dal?V('dal',{W,'ψ':psi,V:v}):Math.atan2(Math.abs(Wc),v))*180/Math.PI;
+  const Lm=Math.max(300,P.L)/1000,S_yan=Math.max(0.03,O.Syan?V('Syan',{L:Lm,Sv:c.Sv||0}):Lm*0.11+(c.Sv||0));
+  const F_yanal=O.Fy?V('Fy',{'ρ':rho,Veff:V_eff,Syan:S_yan}):0.5*rho*V_eff*V_eff*S_yan*0.3;
+  const Wn=c.m*9.81,CLa=O.CLw?V('CLw',{AR:c.AR}):2*Math.PI*(c.AR/(c.AR+2));
+  const n_gust=O.nh?V('nh',{'ρ':rho,Veff:V_eff,U:Ug,S:c.S,'CLα':CLa,W:Math.max(1,Wn)}):1+(rho*V_eff*Ug*c.S*CLa)/(2*Math.max(1,Wn));
+  const CL_eff=clOf(Wn,rho,V_eff,c.S),CD_eff=cdOf(+P.cd0,CL_eff,P.e,c.AR);
+  const stallMargin=O.pay?V('pay',{CL:CL_eff,CLmax:P.clm||1.3}):1-(CL_eff/(P.clm||1.3));
+  const isTractor=(P.fus==='conv'||P.fus==='pod'),kp=isTractor?1.175:1.0;
+  const momentMult=O.kr?V('kr',{Veff:V_eff,V:v,kp,tr:turbPct/100,nh:n_gust,n:+P.n}):((V_eff*V_eff)/(v*v))*kp*(1+0.5*(turbPct/100))*Math.max(1,n_gust/Math.max(1.01,Math.abs(P.n)));
+  const Mroot_wind=O.Mr?V('Mr',{k:momentMult,Mk:c.MrootNm}):c.MrootNm*momentMult;
+  const sigma_wind=O.sr?V('sr',{k:momentMult,'σmax':c.sigmaMax}):c.sigmaMax*momentMult;
+  return{V_eff,dAlphaDeg,F_yanal,n_gust,CL_eff,CD_eff,stallMargin,Mroot_wind,momentIncPct:(momentMult-1)*100,sigma_wind,fos_wind:sigma_wind>0.01?(c.mat.s/sigma_wind):999,isTractor};
+}
+/* ---------- 8) KUYRUK BORUSU + CIVATA (2. sekme) ---------- */
+let mechIn=null;
+function mech(q){   // q: {m,n,N,D,d,L,E,s,bolt,tau,cap}
+  const O=K.O,g=9.81;mechIn=q;
+  const F=O.Fk?V('Fk',{n:q.n,m:q.m,g}):q.m*g*Math.abs(q.n)*0.22;
+  const I=O.I?V('I',{D:q.D,d:q.d}):(Math.PI/64)*(Math.pow(q.D,4)-Math.pow(q.d,4));
+  const M=O.Mb?V('Mb',{F,N:q.N,L:q.L}):(F/q.N)*(q.L*0.72);
+  const sigma=O.sb?V('sb',{M,D:q.D,I:Math.max(1,I)}):(M*(q.D/2))/Math.max(1,I);
+  const Pcr=O.Pkr?V('Pkr',{E:q.E,I,L:q.L}):(Math.pow(Math.PI,2)*q.E*I)/Math.pow(q.L,2);
+  const cap=q.cap!=null?q.cap:O.Fc?V('Fc',{d:q.bolt,'τizin':q.tau}):4*(Math.PI*Math.pow(q.bolt*0.82,2)*0.25)*q.tau;
+  const load=q.m*g*Math.abs(q.n)*0.85,fos=O.em?V('em',{Fk:cap,n:q.n,m:q.m,g}):cap/Math.max(1,load);
+  return{F,I,M,sigma,Pcr,cap,load,boltFos:fos,boomFos:q.s/Math.max(0.1,sigma)};
+}
+/* Bütün formülleri bir kez çalıştırır (formül paneli değerleri buradan alır). Sıra önemlidir: en son çağrılan değer gösterilir. */
+function traceRun(P,C){
+  P=withDefaults(P);
+  const w=window.RUZGAR||{speed:6,angle:90,gust:2.5,turb:6},c0=calcP(P,C),sD=+P.boomD||16,sT=+P.boomT||1.5;
+  const mi=mechIn;mech(Object.assign({N:P.fus==='twin'?2:1,D:sD,d:Math.max(0,sD-2*sT),L:Math.max(120,P.L-60-P.xw-.28*P.cr),E:110000,s:600,bolt:4,tau:420},mi||{},{m:c0.m,n:+P.n,cap:null}));mechIn=mi;
+  wind(P,c0,+w.speed||0,+w.angle||90,+w.gust||0,+w.turb||0);
+  createFlightSim(P,c0,C).step(1/60);
+  const pr=propulsion(P,c0),pm=propModel(P),n=pr.cruise.ok?pr.cruise.rpm/60:pm.nMax;
+  servo(P,c0,pr);flapTau(+P.aCf||.25);
+  pm.current(pm.pshaft(n,+P.V),pm.Pav);pm.thrust(pm.nLim(+P.V),+P.V);if(pr.cruise.ok)V('tf',{mAh:pm.mah,I:pr.cruise.I});
+  const c=calcP(P,C);window.IHA_F.guide(P,c);
+  V('cy',{cr:+P.cr,ct:+P.ct,y:c.ym,b:+P.b});liftSlope(c.AR,+P.sw||0);
+  return c;
+}
+
+window.IHA_CORE={liftSlope,wind,mech,traceRun,tables:{AF,AIR_MAT,MAT,FU,TT},defaults,withDefaults,calcForMaterials,calc:calcP,propulsion,propModel,servo,rf,RF_MSG,createFlightSim,
   balance,extras,ribDXF,downloadRibDXF,loadFoilDat,clearFoil,downloadText,state,update};
 })();

@@ -33,6 +33,7 @@ header{min-height:54px;background:#0a1323;border-bottom:1px solid var(--ln);padd
 .btn.pri{background:var(--ac2);border-color:var(--ac);color:#fff}
 
 /* Ana 3B Çalışma Alanı */
+body.fx-dock>header,body.fx-dock aside,body.fx-dock .hud-bot{display:none!important}body.fx-dock .viewport-area{flex:1 1 auto!important;height:100%!important;min-height:0!important}
 .main-wrap{flex:1;display:flex;min-height:0;overflow:hidden;position:relative}
 aside{width:410px;max-width:100%;background:var(--sf);border-right:1px solid var(--ln);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:11px;z-index:10}
 .viewport-area{flex:1;position:relative;min-width:0;min-height:0;background:#060c17}
@@ -776,13 +777,22 @@ function applyRecommendedLayout() {
 
 
 // Kanat profili kesiti: tüm iç serenler gerçek profil kalınlığı ve kambur çizgisi içinde tutulur.
+const FX = window.parent.IHA_F.view;   // formül panelinden gelen görünüm (değişiklik yoksa null/1 döner)
+const fxP = () => (window.parent.PAYLAS && window.parent.PAYLAS.P) || {};
+const fxC = () => (window.parent.PAYLAS && window.parent.PAYLAS.C) || [];
+function chordAtEta(geo, eta) {
+  return FX.chord({ b: STATE.b, cr: geo.cr, ct: geo.ct }, eta) || geo.cr + (geo.ct - geo.cr) * eta;
+}
+const fxM = () => FX.af(fxP()).m;
 function airfoilHalfThicknessAt(xc, chord) {
   const x = Math.max(0.001, Math.min(0.999, xc));
+  if (FX.hasFoil()) return chord * (FX.foil(x, true, STATE.tc, fxM())[1] - FX.foil(x, false, STATE.tc, fxM())[1]) / 2;
   const f = 0.2969 * Math.sqrt(x) - 0.1260 * x - 0.3516 * x * x + 0.2843 * x * x * x - 0.1015 * x * x * x * x;
   return 5 * STATE.tc * chord * f;
 }
 function airfoilCamberAt(xc, chord) {
   const x = Math.max(0.001, Math.min(0.999, xc));
+  if (FX.hasFoil()) return chord * (FX.foil(x, true, STATE.tc, fxM())[1] + FX.foil(x, false, STATE.tc, fxM())[1]) / 2;
   const m = 0.02, p = 0.4;
   const yc = x < p
     ? (m / (p * p)) * (2 * p * x - x * x)
@@ -876,7 +886,7 @@ function analyzeGeometry() {
   const sparReports = STATE.spars.map((sp, idx) => {
     const cFrac = sp.chordPct / 100, spanFrac = sp.spanPct / 100;
     const ytNorm = 5 * STATE.tc * (0.2969 * Math.sqrt(cFrac) - 0.1260 * cFrac - 0.3516 * cFrac * cFrac + 0.2843 * Math.pow(cFrac, 3) - 0.1015 * Math.pow(cFrac, 4));
-    const localChordAtTip = cr + (ct - cr) * spanFrac;
+    const localChordAtTip = chordAtEta({ cr, ct }, spanFrac);
     const availThickTip = 2 * ytNorm * localChordAtTip;
     const availThickRoot = 2 * ytNorm * cr;
     const halfRoot = airfoilHalfThicknessAt(cFrac, cr);
@@ -914,10 +924,11 @@ function analyzeGeometry() {
 
   const W_N = (totalMassG / 1000) * 9.81;
   const F_wing = 0.5 * STATE.gLoad * W_N * 0.85;
-  const M_root_Nmm = F_wing * (0.4244 * hb);
+  const fxS = window.parent.IHA_F.has(['Fw', 'ycp', 'Mk', 'sig', 'I', 'J', 'Tb', 'tau', 'svm', 'FoS']);  // yapı formülleri değiştiyse ortak motorun sonucu
+  const M_root_Nmm = fxS ? cc.MrootNm * 1000 : F_wing * (0.4244 * hb);
   const maxR = Math.max(...STATE.spars.map(s => s.d / 2), 4);
-  const sigmaMax = (M_root_Nmm * maxR) / Math.max(totalI, 1);
-  const fos = 600 / Math.max(sigmaMax, 0.1);
+  const sigmaMax = fxS ? cc.sigmaMax : (M_root_Nmm * maxR) / Math.max(totalI, 1);
+  const fos = fxS ? cc.fos : 600 / Math.max(sigmaMax, 0.1);
 
   return { errors, warnings, sparReports, hb, cr, ct, sweepTan, podLen, tailX, boomY, boomStartX, boomEndX, S, AR, mac, xac, xnp, totalMassG, cgX, staticMarginPct, M_root_Nmm, sigmaMax, fos };
 }
@@ -976,6 +987,7 @@ function buildWingHalf(side, geo, shellMat, accentMat) {
   function airfoilPt(u, chord) {
     let xc, sign;
     if (u <= 1) { xc = u; sign = 1; } else { xc = 2 - u; sign = -1; }
+    if (FX.hasFoil()) { const w = FX.foil(xc, sign > 0, STATE.tc, fxM()); return { x: w[0] * chord, y: w[1] * chord }; }
     const yt = 5 * STATE.tc * chord * (0.2969 * Math.sqrt(Math.max(0, xc)) - 0.1260 * xc - 0.3516 * xc * xc + 0.2843 * Math.pow(xc, 3) - 0.1015 * Math.pow(xc, 4));
     const yc = 0.02 * chord * (xc < 0.4 ? (2 * 0.4 * xc - xc * xc) / 0.16 : ((1 - 2 * 0.4) + 2 * 0.4 * xc - xc * xc) / 0.36);
     return { x: xc * chord, y: yc + sign * yt };
@@ -984,7 +996,7 @@ function buildWingHalf(side, geo, shellMat, accentMat) {
   for (let i = 0; i <= segs; i++) {
     const eta = i / segs;
     const zSpan = side * eta * geo.hb + expZ;
-    const chord = geo.cr + (geo.ct - geo.cr) * eta;
+    const chord = chordAtEta(geo, eta);
     const xLe = STATE.xw + eta * geo.hb * geo.sweepTan;
     for (let j = 0; j <= profilePts; j++) {
       const pt = airfoilPt((j / profilePts) * 2, chord);
@@ -1014,7 +1026,7 @@ function buildWingHalf(side, geo, shellMat, accentMat) {
   const ribMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: STATE.xray ? 0.38 : 0.12, side: THREE.DoubleSide });
   [0.02, 0.25, 0.50, 0.75, 0.96].forEach(eta => {
     const zPos = side * eta * geo.hb + expZ;
-    const chord = geo.cr + (geo.ct - geo.cr) * eta;
+    const chord = chordAtEta(geo, eta);
     const xLe = STATE.xw + eta * geo.hb * geo.sweepTan;
     const shape = new THREE.Shape();
     for (let j = 0; j <= 28; j++) {
@@ -1032,7 +1044,7 @@ function buildWingHalf(side, geo, shellMat, accentMat) {
   // Kanat Kontrol Yüzeyleri (Kanatçık/Aileron, Flap, Slat, Spoiler)
   const addSurf = (e0, e1, c0, c1, col, yOff, rotZ, xOff = 0) => {
     const em = (e0 + e1) * 0.5;
-    const ch = geo.cr + (geo.ct - geo.cr) * em;
+    const ch = chordAtEta(geo, em);
     const xL = STATE.xw + em * geo.hb * geo.sweepTan;
     const spLen = Math.abs(e1 - e0) * geo.hb;
     const m = new THREE.Mesh(
@@ -1137,7 +1149,14 @@ function addCarbonClamp(x, y, z, w, h, d, axis) {
   }
 }
 
+// Kuyruk ölçüsü formülden geliyorsa yalnız çizim sırasında ölçeklenir; girilen ölçüler korunur.
 function rebuildScene3D() {
+  const o = [STATE.bh, STATE.ch, STATE.bv], k = FX.tail(fxP(), fxC());
+  STATE.bh *= k.kbh; STATE.ch *= k.kch; STATE.bv = (+STATE.bv || 140) * k.kbv;
+  try { drawScene3D(); } finally { [STATE.bh, STATE.ch, STATE.bv] = o; }
+}
+let fxMarks = null;   // uçak üzerindeki formül etiketleri
+function drawScene3D() {
   if (!rootGroup) return;
   while (rootGroup.children.length) rootGroup.remove(rootGroup.children[0]);
   window.__gWingGeos = [];
@@ -1187,7 +1206,14 @@ function rebuildScene3D() {
   const podGeo = new THREE.LatheGeometry(pts, 28);
   podGeo.rotateZ(-Math.PI / 2);
   podGeo.scale(1, STATE.fus === 'bwb' ? 0.45 : (STATE.fus === 'cyl' ? 1.0 : 0.86), 1);
-  rootGroup.add(new THREE.Mesh(podGeo, shellMat));
+  const fxRings = FX.body(podLen, rPod * 2, STATE.fus === 'bwb' ? 0.45 : (STATE.fus === 'cyl' ? 1 : 0.86));
+  if (fxRings) {
+    const v = [], ix = [], n = fxRings[0].length;
+    fxRings.forEach(r => r.forEach(q => v.push(q[0], q[2], q[1])));
+    for (let i = 0; i < fxRings.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + 1, a + n, a + n + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals();
+    const fm = shellMat.clone(); fm.side = THREE.DoubleSide; rootGroup.add(new THREE.Mesh(g, fm));
+  } else rootGroup.add(new THREE.Mesh(podGeo, shellMat));
 
   // İç Gövde Omurgası
   const tray = new THREE.Mesh(new THREE.BoxGeometry(podLen * 0.76, 5, STATE.fw * 0.74), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 }));
@@ -1272,6 +1298,9 @@ function rebuildScene3D() {
   rootGroup.add(airflowGroup);
 
   // C. KANAT KABUKLARI + KARBONFİBER BORU SERENLERİ + KELEPÇELER
+  const fxFrom = rootGroup.children.length, fxStress = FX.stress(fxP(), fxC());
+  const sparMat = carbonMat.clone();
+  if (fxStress !== null) { sparMat.color.setHex(fxStress > 0.75 ? 0xef4444 : fxStress > 0.48 ? 0xf59e0b : 0x10b981); }
   buildWingHalf(-1, geo, shellMat, accentMat);
   buildWingHalf(1, geo, shellMat, accentMat);
 
@@ -1280,7 +1309,7 @@ function rebuildScene3D() {
     const cFrac = sp.chordPct / 100, spanFrac = sp.spanPct / 100;
     const xRoot = STATE.xw + geo.cr * cFrac;
     const yRoot = airfoilCamberAt(cFrac, geo.cr);
-    const mat = sp.ok ? carbonMat : carbonBadMat;
+    const mat = sp.ok ? sparMat : carbonBadMat;
 
     [-1, 1].forEach(side => {
       const expZ = side * exp * 0.85;
@@ -1288,7 +1317,7 @@ function rebuildScene3D() {
       let previous = null;
       for (let i = 0; i <= segments; i++) {
         const eta = spanFrac * i / segments;
-        const chord = geo.cr + (geo.ct - geo.cr) * eta;
+        const chord = chordAtEta(geo, eta);
         const xLe = STATE.xw + eta * geo.hb * geo.sweepTan;
         const halfThickness = airfoilHalfThicknessAt(cFrac, chord);
         const radius = Math.min(sp.d / 2, halfThickness - 1.8);
@@ -1324,6 +1353,11 @@ function rebuildScene3D() {
     rootGroup.add(centerBridge);
   });
 
+  const fxDefl = FX.defl(fxP(), fxC());
+  if (fxDefl) {
+    FX.bend(THREE, rootGroup.children.slice(fxFrom), geo.hb, fxDefl);
+    (window.__gWingGeos || []).forEach(g => { g.userData.basePos = new Float32Array(g.attributes.position.array); });
+  }
   // D. KUYRUK KOLLARI VE STABİLİZÖRLER
   const boomZPositions = STATE.fus === 'twin' ? [-geo.boomY, geo.boomY] : [0];
   const boomLen = Math.max(80, geo.boomEndX - geo.boomStartX);
@@ -1362,7 +1396,7 @@ function rebuildScene3D() {
       rootGroup.add(vFin);
     });
   } else if (STATE.tail === 'inv_v' || STATE.tail === 'v_tail') {
-    const ang = 34 * Math.PI / 180;
+    const ang = 34 * Math.PI / 180 + FX.tail(fxP(), fxC()).dG;
     const signY = (STATE.tail === 'inv_v') ? -1 : 1;
     if (STATE.fus === 'twin') {
       const vLen = geo.boomY / Math.cos(ang);
@@ -1552,6 +1586,7 @@ function rebuildScene3D() {
       (part === 'prop' ? propMesh : rootGroup).add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: a.col, roughness: .35, metalness: .25, side: THREE.DoubleSide, transparent: !!STATE.xray, opacity: STATE.xray ? .26 : 1 })));
     });
   }
+  fxMarks = !STATE.flightSimOpen && fxP().b ? window.parent.IHA_F.paint3D(THREE, rootGroup, fxP(), fxC(), q => [q[0], q[2], q[1]]) : null;
 }
 
 let animFrame = null, windPhase = 0, WIND_ON = false;
@@ -1888,6 +1923,7 @@ function animate(now) {
   }
   if (controls) controls.update();
   if (renderer && scene && camera) renderer.render(scene, camera);
+  if (renderer && camera) window.parent.IHA_F.hud(THREE, document.getElementById('viewport-wrap'), camera, fxMarks);
 }
 
 function renderSparControls() {
@@ -1988,27 +2024,20 @@ function updateMechPanel() {
   const boomT = STATE.boomT || 1.5;
   const boomOut = STATE.boomD;
   const boomIn = Math.max(0, boomOut - 2 * boomT);
-  const boomI = (Math.PI / 64) * (Math.pow(boomOut, 4) - Math.pow(boomIn, 4));
   const boomLenMm = Math.max(120, geo.boomEndX - geo.boomStartX);
   const E_map = { cf: 110000, alu: 69000, gf: 26000 };
   const s_map = { cf: 600, alu: 276, gf: 320 };
   const bMat = STATE.boomMat || 'cf';
-  const tailLoadN = (geo.totalMassG / 1000) * 9.81 * Math.abs(STATE.gLoad) * 0.22;
   const boomCount = STATE.fus === 'twin' ? 2 : 1;
-  const M_boom = (tailLoadN / boomCount) * (boomLenMm * 0.72);
-  const boomSigma = (M_boom * (boomOut / 2)) / Math.max(1, boomI);
-  const boomFos = (s_map[bMat] || 600) / Math.max(0.1, boomSigma);
-  const P_crit_N = (Math.pow(Math.PI, 2) * (E_map[bMat] || 110000) * boomI) / Math.pow(boomLenMm, 2);
 
   const boltD = +(STATE.boltStd || 4);
-  const boltArea = Math.PI * Math.pow(boltD * 0.82, 2) * 0.25;
   const boltShearMap = { steel: 420, alloy: 600, titanium: 550, ti: 550, alu: 280, nylon: 60 };
   const fixCap = fixCapacity();
-  const shearCapN = fixCap ? fixCap.n : 4 * boltArea * (boltShearMap[STATE.fastener] || 420);
+  const mq = window.parent.IHA_CORE.mech({ m: geo.totalMassG / 1000, n: STATE.gLoad, N: boomCount, D: boomOut, d: boomIn, L: boomLenMm,   // ortak motor
+    E: E_map[bMat] || 110000, s: s_map[bMat] || 600, bolt: boltD, tau: boltShearMap[STATE.fastener] || 420, cap: fixCap ? fixCap.n : null });
+  const boomSigma = mq.sigma, boomFos = mq.boomFos, P_crit_N = mq.Pcr, shearCapN = mq.cap, rootLiftN = mq.load, boltFos = mq.boltFos;
   const fixLabel = fixCap ? ('Cıvatasız Bağlantı Kesme Emniyeti (' + FIX_INFO[fixMode()].name + ')') : ('4× M' + boltD + ' Cıvata Kesme Emniyeti');
   const fixNote = fixCap ? (' · ' + fixCap.note + ' · ön tasarım tahmini; numune testi gerekir') : '';
-  const rootLiftN = (geo.totalMassG / 1000) * 9.81 * Math.abs(STATE.gLoad) * 0.85;
-  const boltFos = shearCapN / Math.max(1, rootLiftN);
 
   const propRadialGap = STATE.fus === 'twin' ? (geo.boomY - STATE.propD / 2 - STATE.boomD / 2) : (STATE.fus === 'pusher' ? 24 : 99);
   const mechEl = document.getElementById('mech-kpis');
@@ -2382,7 +2411,23 @@ document.getElementById('btn-reset-comp').onclick = () => location.reload();
 
 renderJointSpecs();
 initThree();
+window.__gemImporting = !!fxP().b;   // açılıştaki örnek yerleşim, 1. sekmedeki tasarımın üzerine yazılmasın
 applyRecommendedLayout();
+window.__gemImporting = false;
+window.__fxRedraw = light => {
+  window.__gemImporting = true;
+  try {
+    rebuildScene3D();
+    if (!light) { updateHUDAndReports(); updateMechPanel(); if (STATE.flightSimOpen && __flightSim) { const run = __flightSim.state.running; __flightSim = buildFlightSimInstance(); if (__flightSim) __flightSim.state.running = run; } }
+  } finally { window.__gemImporting = false; }
+};
+const fxCam = {};
+window.__fxDock = on => {   // formül paneli açıkken yalnız uçak görünür
+  document.body.classList.toggle('fx-dock', on);
+  if (on) { const b = document.querySelector('#main-tabs [data-view="studio"]'); if (b && !b.classList.contains('active')) b.click(); }
+  setTimeout(() => { onResize(); fxCam.on = on; window.parent.IHA_F.reframe(camera, controls.target, camera.aspect, fxCam); window.__fxRedraw(true); }, 60);
+};
+if (window.parent.IHA_F.docked) window.__fxDock(true);
 </script>
 <script>
 // Birleşik Atölye: 3B Tasarım/KTR veri içe aktarma arabirimi.

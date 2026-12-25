@@ -101,6 +101,7 @@
   }
   @media (max-width: 480px) { header button span { font-size: 11px; } }
 </style>
+<style>body.fx-dock>header,body.fx-dock aside,body.fx-dock #telemetry-hud,body.fx-dock #hud-toggle,body.fx-dock #mode-indicator{display:none!important}body.fx-dock #viewport-container{flex:1 1 auto!important;height:auto!important}</style>
 <style>body{display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;height:100vh;height:100dvh;}</style>
 </head>
 <body class="flex flex-col select-none" style="height:100vh;height:100dvh">
@@ -1136,6 +1137,20 @@ function buildAirfoilShape(chord, thicknessRatio = 0.115) {
   return shape;
 }
 
+// Formül panelinden gelen görünüm (değişiklik yoksa null/1 döner)
+const FX = window.parent.IHA_F.view;
+function chordL(cRoot, cTip, t) {
+  return (FX.chord({ b: P.b, cr: cRoot * 1000, ct: cTip * 1000 }, t) || 0) / 1000 || THREE.MathUtils.lerp(cRoot, cTip, t);
+}
+// c(y) değişince hücum kenarı yerinde kalır, fark firar kenarına gider
+function sweepAt(cRoot, cTip, sweepX, t) {
+  return t * sweepX + 0.28 * (chordL(cRoot, cTip, t) - THREE.MathUtils.lerp(cRoot, cTip, t));
+}
+function fxBodyMesh(len, dia, asp, x0, y0, mat) {
+  const R = FX.body(len * 1000, dia * 1000, asp); if (!R) return null;
+  const m = gkLoft(R.map(r => r.map(q => [x0 + q[0] / 1000, y0 + q[2] / 1000, q[1] / 1000])), mat.clone());
+  m.material.side = THREE.DoubleSide; return m;
+}
 function createLoftedWingHalf(side, halfSpan, cRoot, cTip, sweepX, dihedralY, material) {
   // side: +1 (sağ kanat +Z), -1 (sol kanat -Z)
   const segments = 14;
@@ -1147,8 +1162,9 @@ function createLoftedWingHalf(side, halfSpan, cRoot, cTip, sweepX, dihedralY, ma
   for (let s = 0; s <= segments; s++) {
     const t = s / segments;
     const z = side * t * halfSpan;
-    const c = THREE.MathUtils.lerp(cRoot, cTip, t);
-    const xOff = t * sweepX;
+    const isRib = halfSpan < 0.05;
+    const c = isRib ? THREE.MathUtils.lerp(cRoot, cTip, t) : chordL(cRoot, cTip, t);
+    const xOff = isRib ? t * sweepX : sweepAt(cRoot, cTip, sweepX, t);
     const yOff = t * dihedralY;
 
     for (let p = 0; p <= profilePts; p++) {
@@ -1166,8 +1182,9 @@ function createLoftedWingHalf(side, halfSpan, cRoot, cTip, sweepX, dihedralY, ma
         0.1015 * xc * xc * xc * xc
       );
       const yc = (P.model === 'goksel' ? baseCamb : 0.022) * Math.sin(xc * Math.PI);
-      const lx = (xc - 0.28) * c + xOff;
-      const ly = (yc + (isUpper ? yt : -yt)) * c + yOff;
+      const fw = FX.hasFoil() ? FX.foil(xc, isUpper, thick, baseCamb) : [xc, yc + (isUpper ? yt : -yt)];
+      const lx = (fw[0] - 0.28) * c + xOff;
+      const ly = fw[1] * c + yOff;
 
       positions.push(lx, ly, z);
       uvs.push(t * 3, p / profilePts);
@@ -1218,13 +1235,14 @@ function createEmbeddedMainSpar(halfSpan, cRoot, cTip, sweepX, dihedralY, materi
     const rings = [];
     for (let i = 0; i <= spanSegments; i++) {
       const t = spanLimit * i / spanSegments;
-      const chord = THREE.MathUtils.lerp(cRoot, cTip, t);
+      const chord = chordL(cRoot, cTip, t);
       const thicknessRatio = 0.112 * (1 - 0.15 * t);
-      const halfThickness = 5 * thicknessRatio * thicknessShape * chord;
+      const own = FX.hasFoil() ? [true, false].map(u => FX.foil(xc, u, thicknessRatio, FX.af(P).m)[1]) : null;
+      const halfThickness = own ? (own[0] - own[1]) / 2 * chord : 5 * thicknessRatio * thicknessShape * chord;
       const radius = Math.min(maxRadius, halfThickness - clearance);
       if (radius < 0.002) break;
-      const cx = t * sweepX;
-      const cy = camberY * chord + t * dihedralY;
+      const cx = sweepAt(cRoot, cTip, sweepX, t);
+      const cy = (own ? (own[0] + own[1]) / 2 : camberY) * chord + t * dihedralY;
       const cz = side * t * halfSpan;
       const ringStart = positions.length / 3;
       for (let j = 0; j < radialSegments; j++) {
@@ -1413,7 +1431,8 @@ function buildGoksel() {
     for (let j = 0; j <= 32; j++) { const a = j / 32 * Math.PI * 2; r.push([x0 + u * L, Math.sin(a) * H * s, Math.cos(a) * W * s]); }
     rings.push(r);
   }
-  add(gkLoft(rings, bodyMat), 0, 0, 0);
+  const own = FX.body(P.L, k.w, (k.h || k.w) / k.w);
+  add(gkLoft(own ? own.map(r => r.map(q => [x0 + q[0] / 1000, q[2] / 1000, q[1] / 1000])) : rings, bodyMat), 0, 0, 0);
   // Kanat: P.sw hücum kenarı ok açısıdır (yükleyici %28 veter referanslı)
   const sweepX = hb * Math.tan(P.sw * Math.PI / 180) - 0.28 * (cr - ct);
   [-1, 1].forEach(side => {
@@ -1425,6 +1444,7 @@ function buildGoksel() {
       q.setXY(i, ax + x * Math.cos(a) - y * Math.sin(a), ay + x * Math.sin(a) + y * Math.cos(a));
     }
     q.needsUpdate = true; wing.geometry.computeVertexNormals();
+    const df = FX.defl(P, C_paylas) / 1000; if (df) FX.bend(THREE, [wing], hb, df);
     wing.position.set(X(P.xw) + 0.28 * cr, wy, 0);
     add(wing, 0, 0, side * 0.14);
     // Beyaz kök kaburgası (fotoğraflardaki baskı parça)
@@ -1466,10 +1486,16 @@ function buildGoksel() {
   if (state.showDims) [[`b = ${P.b} mm`, [0, 0.16, hb * 0.7]], [`L = ${P.L} mm`, [0, -0.17, 0]], [`CG ${cg.toFixed(0)} / AC ${xac.toFixed(0)} mm`, [X(cg), 0.24, 0]]].forEach(([t, p]) => {
     const l = createTextSprite(t); l.position.set(p[0], p[1], p[2]); cad.add(l);
   });
+  fxPaint(cad);
   boltGroupRef = null;
   jointFocusTargets = [new THREE.Vector3(X(P.xw + P.cr / 2), wy, 0), new THREE.Vector3(rootLE, 0.03, 0), new THREE.Vector3(mx, 0, 0), new THREE.Vector3(rootLE + tr / 2, 0.05, 0)];
   applyExplosionOffset();
   updateAerodynamicHUD(b, cr, ct);
+}
+let fxMarks = null;
+function fxPaint(group) {   // değişen formüllerin uçak üzerindeki etiketleri (CAD modu)
+  const x0 = -P.L * 0.48;
+  fxMarks = window.parent.IHA_F.paint3D(THREE, group, P, C_paylas, q => [(x0 + q[0]) / 1000, q[2] / 1000 + 0.02, q[1] / 1000]);
 }
 const GK_FIELDS = [ // [kaynak, anahtar, etiket, min, max, adım]
   ['P','b','Kanat açıklığı (mm)',1200,2600,10],['P','cr','Kök veter (mm)',200,600,5],['P','ct','Uç veter (mm)',100,450,5],['P','sw','Hücum kenarı ok açısı (°)',0,35,0.1],
@@ -1611,7 +1637,10 @@ function rebuildUAV() {
   const actualBodyLen = Math.max(0.18, bodyRearX - bodyFrontX);
   const actualBodyCenterX = (bodyFrontX + bodyRearX) * 0.5;
 
-  if (state.fuselage === 'bwb') {
+  const fxBody = fxBodyMesh(actualBodyLen, podWidth, state.fuselage === 'bwb' ? podHeight * 0.88 / podWidth : podHeight / podWidth, bodyFrontX, state.fuselage === 'bwb' ? wingY - 0.015 : 0.02, bodyMatActive);
+  if (fxBody) {
+    fuselageGroup.add(fxBody);   // gövde formülleri değiştirildi
+  } else if (state.fuselage === 'bwb') {
     // Harmanlanmış Kanat-Gövde (BWB) merkez gövdesi
     const bwbGeo = new THREE.BoxGeometry(actualBodyLen, podHeight * 0.88, podWidth);
     const bwbBody = new THREE.Mesh(bwbGeo, bodyMatActive);
@@ -1781,7 +1810,8 @@ function rebuildUAV() {
   registerExplodable(leftWing, 0, 0.03, -0.08);
 
   // Kanat İçi Ana Karbon Seren (Main Spar) & G-Kuvveti Gerilme Görselleştirmesi
-  const stressFactor = (state.mtow * state.gLoad) / (b * cRoot * 16);
+  const fxStress = FX.stress(P, C_paylas);
+  const stressFactor = fxStress !== null ? fxStress * 1.8 : (state.mtow * state.gLoad) / (b * cRoot * 16);
   const sparMat = (state.mode === 'cad' && state.showStress)
     ? (stressFactor > 1.35 ? materials.stressRed : stressFactor > 0.9 ? materials.stressAmber : materials.stressGreen)
     : materials.carbonSpar;
@@ -1804,11 +1834,11 @@ function rebuildUAV() {
   [-1, 1].forEach(side => {
     // 1. Kanatçık (Aileron) — En dış arka kenar, sağ/sol ters yönlü (roll)
     const tAil = 0.74;
-    const cAil = THREE.MathUtils.lerp(cRoot, cTip, tAil);
+    const cAil = chordL(cRoot, cTip, tAil);
     const ailSpan = halfB * 0.34;
     const ailChord = cAil * 0.22;
     const ailZ = side * (halfB * tAil);
-    const ailX = (tAil * sweepX) + (0.72 - 0.11) * cAil;
+    const ailX = sweepAt(cRoot, cTip, sweepX, tAil) + (0.72 - 0.11) * cAil;
     const aileron = new THREE.Mesh(new THREE.BoxGeometry(ailChord, 0.007, ailSpan), ailMat);
     aileron.position.set(ailX, tAil * dihedral + 0.008 * cAil, ailZ);
     aileron.rotation.y = side * Math.atan(teSlope);
@@ -1820,8 +1850,8 @@ function rebuildUAV() {
       const flapSpan = halfB * 0.32;
       const flapZ = side * (podWidth * 0.5 + flapSpan * 0.52);
       const tFlap = Math.min(0.48, Math.abs(flapZ) / Math.max(0.05, halfB));
-      const cFlap = THREE.MathUtils.lerp(cRoot, cTip, tFlap);
-      const flapX = (tFlap * sweepX) + (0.72 - 0.11) * cFlap;
+      const cFlap = chordL(cRoot, cTip, tFlap);
+      const flapX = sweepAt(cRoot, cTip, sweepX, tFlap) + (0.72 - 0.11) * cFlap;
       const effFlap = flapRad > 0.01 ? flapRad : (state.wing === 'high_lift' ? THREE.MathUtils.degToRad(14) : 0);
       const flap = new THREE.Mesh(new THREE.BoxGeometry(cFlap * 0.22, 0.008, flapSpan), flapMat);
       flap.position.set(flapX, tFlap * dihedral + 0.004 - Math.sin(effFlap) * cFlap * 0.11, flapZ);
@@ -1833,10 +1863,10 @@ function rebuildUAV() {
     // 3. Slat (Slats) — Ön hücum kenarı, öne ve aşağı açılır
     if (state.slatsOn) {
       const tSlat = 0.54;
-      const cSlat = THREE.MathUtils.lerp(cRoot, cTip, tSlat);
+      const cSlat = chordL(cRoot, cTip, tSlat);
       const slatSpan = halfB * 0.62;
       const slatZ = side * (halfB * tSlat);
-      const slatX = (tSlat * sweepX) - 0.28 * cSlat - Math.sin(slatRad) * 0.018;
+      const slatX = sweepAt(cRoot, cTip, sweepX, tSlat) - 0.28 * cSlat - Math.sin(slatRad) * 0.018;
       const slat = new THREE.Mesh(new THREE.BoxGeometry(cSlat * 0.11, 0.007, slatSpan), slatMat);
       slat.position.set(slatX, tSlat * dihedral + 0.006 * cSlat - Math.sin(slatRad) * 0.010, slatZ);
       slat.rotation.y = side * Math.atan(leSlope);
@@ -1847,11 +1877,11 @@ function rebuildUAV() {
     // 4. Spoiler (Hava Frenleri) — Kanat üst yüzeyi, yukarı açılır
     if (state.spoilersOn) {
       const tSpoil = 0.36;
-      const cSpoil = THREE.MathUtils.lerp(cRoot, cTip, tSpoil);
+      const cSpoil = chordL(cRoot, cTip, tSpoil);
       const spoilSpan = halfB * 0.28;
       const spoilChord = cSpoil * 0.16;
       const spoilZ = side * (halfB * tSpoil);
-      const spoilX = (tSpoil * sweepX) + 0.22 * cSpoil;
+      const spoilX = sweepAt(cRoot, cTip, sweepX, tSpoil) + 0.22 * cSpoil;
       const spoiler = new THREE.Mesh(new THREE.BoxGeometry(spoilChord, 0.005, spoilSpan), spoilMat);
       spoiler.position.set(spoilX, tSpoil * dihedral + 0.072 * cSpoil + Math.sin(spoilRad) * spoilChord * 0.45, spoilZ);
       spoiler.rotation.z = -spoilRad;
@@ -1862,6 +1892,9 @@ function rebuildUAV() {
   // --------------------------------------------------------------------------
   // C. KUYRUK BUMLARI VE STABİLİZÖRLER (DÜZELTME 2 — P.fu & P.tt UYUMLU)
   // --------------------------------------------------------------------------
+  const fxDefl = FX.defl(P, C_paylas) / 1000;
+  if (fxDefl) FX.bend(THREE, wingAssembly.children, halfB, fxDefl);
+  const FT = FX.tail(P, C_paylas);
   const tailGroup = new THREE.Group();
   uavRoot.add(tailGroup);
 
@@ -1930,12 +1963,12 @@ function rebuildUAV() {
   else if (fuCode === 'twin') boomOffsetsZ = [-twinOffsetM, twinOffsetM];
 
   // Kuyruk Stabilizörleri (Conv: X = P.L - 115; Pusher/Twin: X = boomX1 - 40; Wing/BWB: YOK)
-  const hChord = (Number.isFinite(+state.manCh) && +state.manCh > 0) ? (+state.manCh / 1000) : Math.max(0.075, cRoot * 0.42);
+  const hChord = FT.kch * ((Number.isFinite(+state.manCh) && +state.manCh > 0) ? (+state.manCh / 1000) : Math.max(0.075, cRoot * 0.42));
   // Kuyruğun arka kenarı pervane düzleminin en az 30 mm önünde kalır: pervane kuyruğa/buma girmez
   const tailX = (fuCode === 'conv' || fuCode === 'cyl') ? xM(LMm - 115) : Math.min(boomEndX - 0.04, xM(propCalc.propX) - 0.03 - hChord / 2);
-  const rawHSpan = (Number.isFinite(+state.manBh) && +state.manBh > 0) ? (+state.manBh / 1000) : Math.max(0.24, b * 0.30);
+  const rawHSpan = FT.kbh * ((Number.isFinite(+state.manBh) && +state.manBh > 0) ? (+state.manBh / 1000) : Math.max(0.24, b * 0.30));
   const hSpan = (fuCode === 'twin') ? Math.max(rawHSpan, twinOffsetM * 2 + 0.02) : rawHSpan;
-  const vHeight = (Number.isFinite(+state.manBv) && +state.manBv > 0) ? (+state.manBv / 1000) : Math.max(0.11, b * 0.12);
+  const vHeight = FT.kbv * ((Number.isFinite(+state.manBv) && +state.manBv > 0) ? (+state.manBv / 1000) : Math.max(0.11, b * 0.12));
   const hBaseRatio = (Number.isFinite(+state.htailBase) ? +state.htailBase : -35) / 100;
 
   if (!isTailless) {
@@ -1962,7 +1995,7 @@ function rebuildUAV() {
       hStab.castShadow = true;
       tailGroup.add(hStab);
     } else if (ttCode === 'vtail' || ttCode === 'ivtail' || ttCode === 'inv_v') {
-      const ang = THREE.MathUtils.degToRad(35);
+      const ang = THREE.MathUtils.degToRad(35) + FT.dG;
       const signY = (ttCode === 'ivtail' || ttCode === 'inv_v') ? -1 : 1;
       if (fuCode === 'twin') {
         // İki boom ucundan başlayıp merkezde (Z=0) birleşen V / Ters-V kuyruk
@@ -2187,6 +2220,7 @@ function rebuildUAV() {
     cadGroup.add(fusLbl);
   }
 
+  fxPaint(cadGroup);
   applyExplosionOffset();
   updateAerodynamicHUD(b, cRoot, cTip);
 }
@@ -2989,6 +3023,7 @@ function animate() {
 
   controls.update();
   renderer.render(scene, camera);
+  window.parent.IHA_F.hud(THREE, document.getElementById('viewport-container'), camera, state.mode === 'cad' ? fxMarks : null);
 }
 
 function syncStateFromP() {
@@ -3040,6 +3075,14 @@ window.onload = function () {
     rebuildUAV();
   }
   animate();
+  window.__fxRedraw = () => rebuildUAV();
+  const fxCam = {};
+  window.__fxDock = on => {   // formül paneli açıkken yalnız uçak görünür
+    document.body.classList.toggle('fx-dock', on);
+    if (on && state.mode !== 'cad') setAppMode('cad');   // etiketler CAD modunda çizilir
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); fxCam.on = on; window.parent.IHA_F.reframe(camera, controls.target, camera.aspect, fxCam); rebuildUAV(); }, 60);
+  };
+  if (window.parent.IHA_F.docked) window.__fxDock(true);
 };
 </script>
 <script>

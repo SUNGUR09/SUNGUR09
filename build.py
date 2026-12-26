@@ -12,7 +12,7 @@ parts = [
     '<template id="tpl-v2">\n', rd('src/apps/tasarim.html'), '\n</template>\n',
     '<template id="tpl-gemini">\n', rd('src/apps/montaj.html'), '\n</template>\n',
     '<template id="tpl-render">\n', rd('src/apps/render.html'), '\n</template>\n',
-    '<script>\n', rd('src/shell/bridge.js'), '\n</script>\n<script>\n', rd('src/shell/profil.js'), '\n</script>\n</body>\n</html>',
+    '<script>\n', rd('src/shell/bridge.js'), '\n</script>\n<script>\n', rd('src/shell/profil.js'), '\n</script>\n<script>\n', rd('src/shell/canli.js'), '\n</script>\n</body>\n</html>',
 ]
 out = ''.join(parts)
 (R / 'index.html').write_text(out, encoding='utf-8', newline='')

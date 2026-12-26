@@ -17,7 +17,7 @@
 #workspace{flex:1 1 auto;min-height:0;width:100%;position:relative;background:#070b12}#workspace iframe{display:none;width:100%;height:100%;border:0;background:#070b12}#workspace iframe.active{display:block}
 #module-note{flex:0 0 auto;padding:5px 12px;background:#0a1423;border-top:1px solid #1d2d43;color:var(--muted);font-size:11px;line-height:1.35;text-align:center}
 #diag{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7f1d1d;color:#fff;font:12px/1.4 Arial;padding:10px 12px;border-radius:8px;white-space:pre-wrap;box-shadow:0 8px 24px #0008}
-@media(max-width:760px){#switchbar{min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:6px 6px;padding-top:max(6px,env(safe-area-inset-top))}#brand{display:none}.tab-button{min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:10px;padding:6px 2px;min-height:44px;border-radius:7px}#sync-status{font-size:10px;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#module-note{display:none}}
+@media(max-width:760px){#switchbar{min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px 6px;padding-top:max(6px,env(safe-area-inset-top))}#brand{display:none}.tab-button{min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:10px;padding:6px 2px;min-height:44px;border-radius:7px}#sync-status{font-size:10px;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#module-note{display:none}}
 @media(max-width:360px){.tab-button{font-size:10px;padding:7px 2px}}
 
 #report-overlay{position:fixed;inset:0;z-index:200;background:#cbd5e1;overflow:auto;padding:12px}
@@ -114,6 +114,25 @@ rb|r_burun|mm|D/2*(1-((x-a)/a)^2)^(1/n)|D mm,x mm,a mm,n,L mm|burun|gövde biçi
 ro|r_orta|mm|D/2|D mm,x mm,L mm|govde|gövde biçimi değişir
 rk|r_kuyruk|mm|D/2-(3*D/(2*c^2)-tan(θ)/c)*s^2+(D/c^3-tan(θ)/c^2)*s^3|D mm,s mm,c mm,θ rad,L mm|govde|gövde biçimi değişir
 ks|r(ψ)|mm|(abs(cos(ψ)/A)^k+abs(sin(ψ)/B)^k)^(-1/k)|ψ rad,A mm,B mm,k|govde|gövde kesiti değişir
+Deq|D_eş|mm|√(4*A/π)|A mm²|govde|
+Swet|S_ıslak|m²|π*D*L*(1-2/f)^(2/3)*(1+1/f^2)|D m,L m,f|govde|
+ReL|Re_gövde||V*L/ν|V m/s,L m,ν m²/s|govde|
+Dg|D_gövde|N|0.5*ρ*V^2*Cf*FF*Swet|ρ kg/m³,V m/s,Cf,FF,Swet m²|govde|
+hs|s|mm|b/2|b mm|kanat|
+xt|x_uç|mm|(b/2)*tan(Λ)|b mm,Λ rad|kanat|
+L25|Λ25|°|atan(tan(Λ)-(1-λ)/(AR*(1+λ)))*180/π|Λ rad,λ,AR|kanat|
+L50|Λ50|°|atan(tan(Λ)-2*(1-λ)/(AR*(1+λ)))*180/π|Λ rad,λ,AR|kanat|
+LTE|Λfk|°|atan(tan(Λ)-4*(1-λ)/(AR*(1+λ)))*180/π|Λ rad,λ,AR|kanat|
+xacw|x_ac|mm|y*tan(Λ)+0.25*MAC|y mm,Λ rad,MAC mm|kanat|
+hd|h_uç|mm|(b/2)*tan(Γ)|b mm,Γ rad|kanat|
+iy|i(y)|°|ik-bur*2*y/b|ik °,bur °,y mm,b mm|kanat|
+eo|e||1.78*(1-0.045*AR^0.68)-0.64|AR|kanat|
+CDi|CDi||CL^2/(π*e*AR)|CL,e,AR|kanat|
+Lw|L|N|0.5*ρ*V^2*S*CL|ρ kg/m³,V m/s,S m²,CL|kanat|
+l0|l_kök|N/m|4*L/(π*b)|L N,b m|kanat|
+Rer|Re_kök||ρ*V*cr/μ|ρ kg/m³,V m/s,cr m,μ Pa·s|kanat|
+Ret|Re_uç||ρ*V*ct/μ|ρ kg/m³,V m/s,ct m,μ Pa·s|kanat|
+Sww|S_ıslak,k|m²|S*(1.977+0.52*tc)|S m²,tc|kanat|
 fr|f||L/D|L mm,D mm|govde|
 Cf|Cf||0.455/log10(Re)^2.58|Re|govde|
 FF|FF||1+60/f^3+f/400|f|govde|
@@ -210,7 +229,7 @@ sez|σez|MPa|F/(d*t)|F N,d mm,t mm|kok|`.split('\n').forEach(l=>{
   const vv=vars?vars.split(',').map(v=>{const i=v.indexOf(' ');return i<0?[v,'']:[v.slice(0,i),v.slice(i+1)];}):[];
   DEFS[id]={id,sym,unit,ex,vars:vv,yer,etki};
 });
-const POS=new Set('S AR lam MAC cy Re a CL Vs CD I J FoS svm Tb CLmax CD0 crH btH crV btV SVt J0 nr hz rhoh ks la lc fr Vef CLw Syan'.split(' '));
+const POS=new Set('S AR lam MAC cy Re a CL Vs CD I J Deq Swet ReL FoS svm Tb CLmax CD0 crH btH crV btV SVt J0 nr hz rhoh ks la lc fr Vef CLw Syan'.split(' '));
 
 /* ---------- 1) Güvenli ifade ayrıştırıcı (eval kullanılmaz) ---------- */
 const FN={__proto__:null,sin:[Math.sin,1],cos:[Math.cos,1],tan:[Math.tan,1],asin:[Math.asin,1],acos:[Math.acos,1],atan:[Math.atan,1],atan2:[Math.atan2,2],
@@ -301,7 +320,7 @@ const has=ids=>ids.some(i=>K.U[i]);
 const fmt=v=>{if(!Number.isFinite(v))return'–';const a=Math.abs(v);if(a===0)return'0';if(a>=1e6||a<1e-4)return v.toExponential(2);return String(+v.toPrecision(4));};
 
 /* ---------- 3) Yalnız rehberde kullanılan formüller ---------- */
-const gv={m:2,p:40,t:12,tt:9,d:150,n:2,th:20,k:2,U:7,sb:80,db:4,tl:2};   // rehberdeki girişler
+const gv={m:2,p:40,t:12,tt:9,d:150,dh:3,ik:2,bur:2,A:29200,nu:1.46e-5,n:2,th:20,k:2,U:7,sb:80,db:4,tl:2};   // rehberdeki girişler
 const FOIL=['yt','yc1','yc2','xu','yu','xl','yl','th'],BODY=['rb','ro','rk','la','lc','ks'];
 function foilAt(x,up,t,m,p){
   const yc=z=>z<p?V('yc1',{m,p,x:z}):V('yc2',{m,p,x:z}),h=1e-5,x0=Math.max(0,x-h),x1=Math.min(1,x+h);
@@ -318,8 +337,13 @@ function guide(P,c){
   const mu=V('mu',{W,S:c.S,'ρ':rho,MAC:mac,a,g:9.81}),Kg=V('Kg',{'μ':mu});V('ng',{Kg,'ρ':rho,V:+P.V,U:gv.U,a,S:c.S,W});
   V('rLE',{t:gv.t/100});foilAt(.3,false,gv.t/100,gv.m/100,gv.p/100);foilAt(.5,true,gv.t/100,gv.m/100,gv.p/100);V('yc1',{m:gv.m/100,p:gv.p/100,x:.3});
   const L=+P.L,D=gv.d,r=radius(L,D);r(L*.5);r(L*.85);r(L*.12);V('ks',{'ψ':pi/4,A:D/2,B:D/2,k:gv.k});
-  const f=V('fr',{L,D}),Cf=V('Cf',{Re:rho*P.V*(L/1000)/1.81e-5}),FF=V('FF',{f});
-  let wet=0;for(let i=0;i<40;i++)wet+=2*pi*r((i+.5)/40*L)*L/40;V('CDb',{Cf,FF,Q:1,Swet:wet/1e6,S:c.S});
+  const De=V('Deq',{A:gv.A}),f=V('fr',{L,D:De}),Re=V('ReL',{V:+P.V,L:L/1000,'ν':gv.nu}),Cf=V('Cf',{Re}),FF=V('FF',{f});
+  const Sw=V('Swet',{D:De/1000,L:L/1000,f});V('Dg',{'ρ':rho,V:+P.V,Cf,FF,Swet:Sw});V('CDb',{Cf,FF,Q:1,Swet:Sw,S:c.S});
+  {const Λ=(+P.sw||0)*pi/180,b=+P.b,cr=+P.cr,ct=+P.ct,lm=ct/cr,AR=c.AR,S=c.S,V0=+P.V,y=b*(1+2*lm)/(6*(1+lm)),CL=2*W/(rho*V0*V0*S);
+  V('hs',{b});V('xt',{b,'Λ':Λ});for(const id of ['L25','L50','LTE'])V(id,{'Λ':Λ,'λ':lm,AR});
+  V('xacw',{y,'Λ':Λ,MAC:c.mac});V('hd',{b,'Γ':gv.dh*pi/180});V('iy',{ik:gv.ik,bur:gv.bur,y,b});
+  const e=V('eo',{AR});V('CDi',{CL,e:+P.e||e,AR});const Lf=V('Lw',{'ρ':rho,V:V0,S,CL});V('l0',{L:Lf,b:b/1000});
+  V('Rer',{'ρ':rho,V:V0,cr:cr/1000,'μ':1.81e-5});V('Ret',{'ρ':rho,V:V0,ct:ct/1000,'μ':1.81e-5});V('Sww',{S,tc:gv.t/100});}
   if(c.Sh){
     for(const [q,s,ar] of [['H',c.Sh,4],['V',c.Sv,1.5]]){const bt=V('bt'+q,{AR:ar,S:s});V('cr'+q,{S:s,bt,'λ':.6});}
     V('SVt',{Sh:c.Sh,Sv:c.Sv});V('Gam',{Sh:c.Sh,Sv:c.Sv});
@@ -10938,11 +10962,26 @@ const N_={'Alan':'Kanadın taşıma üreten büyüklüğü','Açıklık oranı':
 /* Sembol açıklamaları: kısa anahtar D sözlüğünden, "x=..." olan doğrudan yazılır */
 const D={S:'kanat alanı',b:'kanat açıklığı',cr:'kök veter',ct:'uç veter',AR:'açıklık oranı','λ':'sivrilme oranı (ct/cr)',MAC:'ortalama aerodinamik veter',y:'gövde ortasından açıklık boyunca uzaklık',ρ:'hava yoğunluğu',V:'hız',W:'uçağın ağırlığı (N)',g:'yerçekimi ivmesi',CL:'taşıma katsayısı',CD:'sürükleme katsayısı',CD0:'taşımasız (parazit) sürükleme katsayısı',CLmax:'azami taşıma katsayısı',n:'yük katsayısı (G)',m:'kütle',M:'eğilme momenti',I:'alan atalet momenti',J:'polar atalet momenti',σ:'eğilme/normal gerilme',τ:'burulma kayma gerilmesi',E:'elastisite modülü',L:'gövde boyu',α:'hücum açısı',Sh:'yatay kuyruk alanı',Sv:'dikey kuyruk alanı',lh:'yatay kuyruk moment kolu',lv:'dikey kuyruk moment kolu',Vh:'yatay kuyruk hacim katsayısı',Vv:'dikey kuyruk hacim katsayısı',SM:'statik marj',xac:'aerodinamik merkez konumu',xcg:'ağırlık merkezi konumu',xnp:'nötr nokta konumu',δf:'flap açısı (°)',δs:'slat açısı (°)',δsp:'spoiler açısı (°)',η:'verim',D_:'',p:'yalpa açısal hızı',q:'yunuslama açısal hızı',r:'sapma açısal hızı',φ:'yatış açısı',θ:'yunuslama açısı',ψ:'yön açısı','dε/dα':'downwash’un hücum açısıyla değişimi'};
 const R={
+"Yarı açıklık":"s=yarı açıklık|b",
+"Uç kayması":"x_uç=ucun geriye kayması|b|Λ=hücum kenarı ok açısı",
+"Çeyrek veter ok açısı":"Λ25=veterin %25 noktalarını birleştiren çizginin açısı|Λ=hücum kenarı ok açısı|λ AR",
+"Yarım veter ok açısı":"Λ50=veter ortalarını birleştiren çizginin açısı|Λ=hücum kenarı ok açısı|λ AR",
+"Firar kenarı ok açısı":"Λfk=arka kenarın açısı|Λ=hücum kenarı ok açısı|λ AR",
+"Kanat aerodinamik merkezi":"x_ac=aerodinamik merkez|y=MAC’ın gövde ortasından uzaklığı|Λ=hücum kenarı ok açısı|MAC",
+"Dihedral uç yüksekliği":"h_uç=uç yüksekliği|b|Γ=dihedral açısı",
+"Burulmalı oturma açısı":"i=yerel oturma açısı|ik=kök oturma açısı|bur=washout açısı (ε)|y|b",
+"Oswald tahmini":"e=Oswald verim katsayısı|AR",
+"İndüklenmiş sürükleme":"CDi=indüklenmiş sürükleme katsayısı|CL|e=Oswald verim katsayısı|AR",
+"Taşıma kuvveti":"L=taşıma kuvveti|ρ V S CL",
+"Eliptik yük dağılımı":"l_kök=kökteki yük|L=toplam taşıma|b",
+"Kök Reynolds":"Re=Reynolds sayısı|ρ V cr|μ=havanın dinamik viskozitesi",
+"Uç Reynolds":"Re=Reynolds sayısı|ρ V ct|μ=havanın dinamik viskozitesi",
+"Kanat ıslak alanı":"S_ıslak=havayla temas eden alan|S|tc=kalınlık oranı (t/c)",
 'Alan':'S b cr ct','Açıklık oranı':'AR b S','Sivrilme':'λ ct cr','Ort. aerodinamik veter':'MAC cr λ','MAC konumu':'y b λ','Yerel veter':'c(y)=y konumundaki veter|cr ct y b','Reynolds':'Re=Reynolds sayısı|ρ V MAC|μ=havanın dinamik viskozitesi',
 'Taşıma eğimi (sıkıştırılamaz)':'a=taşıma eğimi (1/rad)|AR|Λ=ok açısı','Gereken CL (düz uçuş)':'CL W ρ V S','Stall hızı':'Vs=stall hızı|W ρ S CLmax','Sürükleme':'CD CD0 CL|e=Oswald verim katsayısı|AR',
 'Kalınlık':'yt=yarı kalınlık|t=azami kalınlık/veter|x=hücum kenarından uzaklık/veter','Kamber, x<p':'yc=orta çizgi yüksekliği|m=azami kamburluk|p=azami kamburluğun yeri|x=veter üzerindeki konum','Kamber, x≥p':'yc=orta çizgi yüksekliği|m=azami kamburluk|p=kamburluğun yeri|x=veter üzerindeki konum','Üst yüzey':'x=veter konumu|yt=yarı kalınlık|yc=orta çizgi|θ=orta çizgi eğim açısı','Alt yüzey':'x=veter konumu|yt=yarı kalınlık|yc=orta çizgi|θ=orta çizgi eğim açısı','Eğim':'θ=eğim açısı|dyc/dx=orta çizginin türevi','Hücum kenarı yarıçapı':'r=burun yarıçapı|t=kalınlık oranı',
 'Dönüş yük katsayısı':'n φ','Manevra hızı':'VA=manevra hızı|Vs=stall hızı|n','Rüzgâr hamlesi':'n|Kg=hamle yumuşatma katsayısı|ρ V|U=hamle hızı|a=taşıma eğimi|S W','Hamle katsayısı':'Kg=hamle katsayısı|μ=kütle oranı|W S ρ MAC|a=taşıma eğimi|g','Kök momenti (yarım kanat)':'M n W b','Eğilme gerilmesi':'σ M|D=seren dış çapı|d=seren iç çapı|I',
-'Burun, 0≤x<a':'r=yerel yarıçap|D=gövde çapı|x=burundan uzaklık|a=burun boyu|n=burun üssü|L','Orta':'r=yerel yarıçap|D=gövde çapı','Kuyruk, s = x−a−b':'s=kuyruk başından uzaklık|a=burun boyu|b=orta kısım boyu|c=kuyruk boyu|D=gövde çapı|θ=kuyruk açısı','Süper elips kesit':'y,z=kesit koordinatları|A,B=yarı genişlik ve yarı yükseklik|k=köşelilik üssü','Narinlik':'f=narinlik|L|D=gövde çapı','Sürtünme (türbülanslı)':'Cf=sürtünme katsayısı|Re=Reynolds sayısı','Biçim çarpanı':'FF=biçim çarpanı|f=narinlik','Gövde sürüklemesi':'CD|Cf=sürtünme katsayısı|FF=biçim çarpanı|Q=girişim çarpanı|Swet=ıslak alan|S',
+'Burun, 0≤x<a':'r=yerel yarıçap|D=gövde çapı|x=burundan uzaklık|a=burun boyu|n=burun üssü|L','Orta':'r=yerel yarıçap|D=gövde çapı','Kuyruk, s = x−a−b':'s=kuyruk başından uzaklık|a=burun boyu|b=orta kısım boyu|c=kuyruk boyu|D=gövde çapı|θ=kuyruk açısı','Süper elips kesit':'y,z=kesit koordinatları|A,B=yarı genişlik ve yarı yükseklik|k=köşelilik üssü','Eş değer çap':'D_eş=gövde kesitiyle aynı alana sahip dairenin çapı|A=gövdenin en büyük kesit alanı (mm²)','Islak alan':'S_ıslak=havayla temas eden gövde yüzeyi|D=eş değer çap|L|f=narinlik','Gövde Reynolds':'Re=gövde Reynolds sayısı|V|L|ν=havanın kinematik viskozitesi','Gövde sürükleme kuvveti':'D=gövde sürükleme kuvveti (N)|ρ V|Cf=sürtünme katsayısı|FF=biçim çarpanı|S_ıslak=ıslak alan','Narinlik':'f=narinlik|L|D=eş değer çap','Sürtünme (türbülanslı)':'Cf=sürtünme katsayısı|Re=Reynolds sayısı','Biçim çarpanı':'FF=biçim çarpanı|f=narinlik','Gövde sürüklemesi':'CD|Cf=sürtünme katsayısı|FF=biçim çarpanı|Q=girişim çarpanı|Swet=ıslak alan|S',
 'Yatay alan':'Sh Vh MAC S lh','Dikey alan':'Sv Vv b S lv','Yatay ölçü (AR 4, λ 0.6)':'bt=kuyruk açıklığı|AR S cr λ','Dikey ölçü (AR 1.5, λ 0.6)':'AR=kuyruğun açıklık oranı|S=kuyruk alanı|λ=sivrilme oranı','V kuyruk (yaklaşık)':'S=toplam V kuyruk alanı|Sh Sv|Γ=V açısı','Downwash (yaklaşık)':'dε/dα|a=taşıma eğimi|AR','Nötr nokta':'xnp xac MAC|K=kuyruğun taşıma katkısı|η=kuyruktaki dinamik basınç oranı|at=kuyruk taşıma eğimi|a=kanat taşıma eğimi|Sh S lh dε/dα','Statik marj':'SM xnp xcg MAC',
 'Yapı kütlesi':'m|ρA=kanat malzemesinin alan yoğunluğu|ρA,g=gövde malzemesinin alan yoğunluğu|S Sh Sv L|D,d=seren dış ve iç çapı|b|ρ=seren malzemesi yoğunluğu','Ağırlık merkezi':'xcg|mᵢ=her parçanın kütlesi|xᵢ=her parçanın konumu','Kanat yükü, itki/ağırlık':'W/S=kanat yükü (burada m/S)|T/W=itki/ağırlık oranı','L/D, sürükleme':'L=taşıma kuvveti|D=sürükleme kuvveti|CL CD ρ V S','Dönüş':'R=dönüş yarıçapı|V g n|ω=dönüş hızı|nmax=azami yük katsayısı|ρ S CLmax W','Yüksek taşıma':'CLmax|CL0=yüzeyler kapalıyken azami taşıma|δf δs δsp','Ek sürükleme':'CD0|CD0t=temiz uçağın parazit sürüklemesi|δf δs δsp',
 'Burulma':'T=burulma momenti|Fw=tek kanat yükü|MAC τ|D=seren dış çapı|J I','Bileşik gerilme':'σvm=von Mises gerilmesi|σ τ|n_emn=emniyet katsayısı|σizin=malzeme dayanımı','g sınırı':'nlim=sınır yük katsayısı|n|n_emn=emniyet katsayısı','Uç sehimi':'δ=uç sehimi|k=kanat tipi katsayısı|F=tek kanat yükü|b E I',
@@ -10954,7 +10993,7 @@ const R={
 'Kuyruk yükü (varsayım)':'F=kuyruk yükü|n m g','Boru momenti, gerilmesi':'M|F=kuyruk yükü|L=boru boyu|σ|D=boru dış çapı|I','Euler burkulma':'Pkr=kritik burkulma yükü|E I|L=boru boyu','Cıvata kesme kapasitesi':'Fk=toplam kesme kapasitesi|d=cıvata çapı|τizin=cıvatanın kayma dayanımı','Sekmedeki emniyet':'Fk=kesme kapasitesi|n m g','Cıvata başına kuvvet (sırada 2 cıvata)':'F=cıvata başına kuvvet|M=kök momenti|sb=sıra aralığı','Delik ezilme gerilmesi':'σez=ezilme gerilmesi|F=cıvata kuvveti|d=cıvata çapı|t=laminat kalınlığı'};
 const sym=k=>!R[k]?'':'<div style="margin:3px 0 6px;font-size:12px;color:#cfe3f7"><b>Semboller:</b> '+R[k].split('|').flatMap(x=>x.includes('=')?[x.replace('=',': ')]:x.split(' ').map(s=>s+': '+D[s])).join('; ')+'</div>';
 /* rehber satırı → düzenlenebilir formül kimlikleri (IHA_F.DEFS) */
-const ID={"Alan": "S", "Açıklık oranı": "AR", "Sivrilme": "lam", "Ort. aerodinamik veter": "MAC", "MAC konumu": "ym", "Yerel veter": "cy", "Reynolds": "Re", "Taşıma eğimi (sıkıştırılamaz)": "a", "Gereken CL (düz uçuş)": "CL", "Stall hızı": "Vs", "Sürükleme": "CD", "Kalınlık": "yt", "Kamber, x<p": "yc1", "Kamber, x≥p": "yc2", "Üst yüzey": "xu yu", "Alt yüzey": "xl yl", "Eğim": "th", "Hücum kenarı yarıçapı": "rLE", "Dönüş yük katsayısı": "phi", "Manevra hızı": "VA", "Rüzgâr hamlesi": "ng", "Hamle katsayısı": "Kg mu", "Kök momenti (yarım kanat)": "Fw ycp Mk", "Eğilme gerilmesi": "sig I", "Burun, 0≤x<a": "rb la", "Orta": "ro", "Kuyruk, s = x−a−b": "rk lc", "Süper elips kesit": "ks", "Narinlik": "fr", "Sürtünme (türbülanslı)": "Cf", "Biçim çarpanı": "FF", "Gövde sürüklemesi": "CDb", "Yatay alan": "Sh", "Dikey alan": "Sv", "Yatay ölçü (AR 4, λ 0.6)": "btH crH", "Dikey ölçü (AR 1.5, λ 0.6)": "btV crV", "V kuyruk (yaklaşık)": "SVt Gam", "Downwash (yaklaşık)": "de", "Nötr nokta": "xnp", "Statik marj": "SM", "Yapı kütlesi": "mW mF mS", "Ağırlık merkezi": "xcg", "Kanat yükü, itki/ağırlık": "WS TW", "L/D, sürükleme": "LD Drg", "Dönüş": "R om nmax", "Yüksek taşıma": "CLmax", "Ek sürükleme": "CD0", "Burulma": "Tb tau J", "Bileşik gerilme": "svm FoS", "g sınırı": "nlim", "Uç sehimi": "del", "Devir sınırı": "nr", "İtki, şaft gücü": "Tp Pp", "Katsayılar (yaklaşık model)": "CT CP J0 Jp", "Akım, süre": "Ia tf", "Menteşe momenti": "Hm Ch", "Servo torku": "ts", "Flap etkinliği": "tauf", "Aileron gücü": "Clda", "Dümen gücü": "Cmde Cndr", "Toplam taşıma eğimi": "CLa", "Yunuslama": "Cm", "Sönüm": "Cmq Clp", "Yanal": "CYb Cnb Cnr Clb", "Sıfır taşıma": "al0 Cm0", "Stall karışımı": "CLs", "Stall sürüklemesi": "CDs", "Öteleme": "acc", "Dönme": "pd qd rd", "Euler açıları": "fd thd psd", "Akış açıları": "alp bet", "Yoğunluk": "rhoh", "Sayısal çözüm": "hz", "Etkin hız": "Vef", "Yana kayma açısı": "dal", "Yanal kuvvet": "Fy Syan", "Hamle yük katsayısı": "nh CLw", "Stall payı": "pay", "Moment çarpanı (sezgisel)": "kr", "Rüzgârlı yük": "Mr sr", "Kuyruk yükü (varsayım)": "Fk", "Boru momenti, gerilmesi": "Mb sb", "Euler burkulma": "Pkr", "Cıvata kesme kapasitesi": "Fc", "Sekmedeki emniyet": "em", "Cıvata başına kuvvet (sırada 2 cıvata)": "Fb", "Delik ezilme gerilmesi": "sez"};
+const ID={"Yarı açıklık": "hs", "Uç kayması": "xt", "Çeyrek veter ok açısı": "L25", "Yarım veter ok açısı": "L50", "Firar kenarı ok açısı": "LTE", "Kanat aerodinamik merkezi": "xacw", "Dihedral uç yüksekliği": "hd", "Burulmalı oturma açısı": "iy", "Oswald tahmini": "eo", "İndüklenmiş sürükleme": "CDi", "Taşıma kuvveti": "Lw", "Eliptik yük dağılımı": "l0", "Kök Reynolds": "Rer", "Uç Reynolds": "Ret", "Kanat ıslak alanı": "Sww", "Alan": "S", "Açıklık oranı": "AR", "Sivrilme": "lam", "Ort. aerodinamik veter": "MAC", "MAC konumu": "ym", "Yerel veter": "cy", "Reynolds": "Re", "Taşıma eğimi (sıkıştırılamaz)": "a", "Gereken CL (düz uçuş)": "CL", "Stall hızı": "Vs", "Sürükleme": "CD", "Kalınlık": "yt", "Kamber, x<p": "yc1", "Kamber, x≥p": "yc2", "Üst yüzey": "xu yu", "Alt yüzey": "xl yl", "Eğim": "th", "Hücum kenarı yarıçapı": "rLE", "Dönüş yük katsayısı": "phi", "Manevra hızı": "VA", "Rüzgâr hamlesi": "ng", "Hamle katsayısı": "Kg mu", "Kök momenti (yarım kanat)": "Fw ycp Mk", "Eğilme gerilmesi": "sig I", "Burun, 0≤x<a": "rb la", "Orta": "ro", "Kuyruk, s = x−a−b": "rk lc", "Süper elips kesit": "ks", "Eş değer çap": "Deq", "Islak alan": "Swet", "Gövde Reynolds": "ReL", "Gövde sürükleme kuvveti": "Dg", "Narinlik": "fr", "Sürtünme (türbülanslı)": "Cf", "Biçim çarpanı": "FF", "Gövde sürüklemesi": "CDb", "Yatay alan": "Sh", "Dikey alan": "Sv", "Yatay ölçü (AR 4, λ 0.6)": "btH crH", "Dikey ölçü (AR 1.5, λ 0.6)": "btV crV", "V kuyruk (yaklaşık)": "SVt Gam", "Downwash (yaklaşık)": "de", "Nötr nokta": "xnp", "Statik marj": "SM", "Yapı kütlesi": "mW mF mS", "Ağırlık merkezi": "xcg", "Kanat yükü, itki/ağırlık": "WS TW", "L/D, sürükleme": "LD Drg", "Dönüş": "R om nmax", "Yüksek taşıma": "CLmax", "Ek sürükleme": "CD0", "Burulma": "Tb tau J", "Bileşik gerilme": "svm FoS", "g sınırı": "nlim", "Uç sehimi": "del", "Devir sınırı": "nr", "İtki, şaft gücü": "Tp Pp", "Katsayılar (yaklaşık model)": "CT CP J0 Jp", "Akım, süre": "Ia tf", "Menteşe momenti": "Hm Ch", "Servo torku": "ts", "Flap etkinliği": "tauf", "Aileron gücü": "Clda", "Dümen gücü": "Cmde Cndr", "Toplam taşıma eğimi": "CLa", "Yunuslama": "Cm", "Sönüm": "Cmq Clp", "Yanal": "CYb Cnb Cnr Clb", "Sıfır taşıma": "al0 Cm0", "Stall karışımı": "CLs", "Stall sürüklemesi": "CDs", "Öteleme": "acc", "Dönme": "pd qd rd", "Euler açıları": "fd thd psd", "Akış açıları": "alp bet", "Yoğunluk": "rhoh", "Sayısal çözüm": "hz", "Etkin hız": "Vef", "Yana kayma açısı": "dal", "Yanal kuvvet": "Fy Syan", "Hamle yük katsayısı": "nh CLw", "Stall payı": "pay", "Moment çarpanı (sezgisel)": "kr", "Rüzgârlı yük": "Mr sr", "Kuyruk yükü (varsayım)": "Fk", "Boru momenti, gerilmesi": "Mb sb", "Euler burkulma": "Pkr", "Cıvata kesme kapasitesi": "Fc", "Sekmedeki emniyet": "em", "Cıvata başına kuvvet (sırada 2 cıvata)": "Fb", "Delik ezilme gerilmesi": "sez"};
 const esc=t=>String(t).replace(/</g,'&lt;');
 const sec=(h,rows)=>`<section class="gr">${h?`<h3>${h}</h3>`:''}${rows.map(r=>`<div class="fc"><div><b>${esc(r[0])}</b><small>${N_[r[0]]||''}</small><code>${esc(r[1])}</code>${sym(r[0])}${r[2]?`<small>${r[2]}</small>`:''}</div><div data-fx="${ID[r[0]]||''}"></div></div>`).join('')}</section>`;
 const M_=`6. Kütle ve performans
@@ -11005,16 +11044,18 @@ function build(){
  <div style="max-width:1080px;margin:auto"><h2>Profil ve formül rehberi</h2>
  <p>Her formülün yanındaki kutuya yeni formülü yazın ve <b>Uygula</b>’ya basın. Hesaplar ve uçak birlikte değişir, uçakta değişen değerin etiketi çıkar. Örnek yazım: <code>1,1·b·(cr+ct)/2</code>, <code>√(x)</code>, <code>V^2</code>, <code>sin(θ)</code>, <code>max(a; b)</code>. Açılar radyandır, birimi ° yazanlar derecedir.</p>
  <p class="warn">Bu liste ön tasarım içindir, eksiksiz değildir. Değiştirdiğiniz formülün doğruluğu denetlenmez, yalnız sonuç verip vermediği denetlenir. Uçuştan önce XFLR5 analizi, yük testi ve danışman onayı gerekir.</p>
- <p>Uzunlukları 1. sekmeden değiştirin.</p>`
- +sec('1. Kanat planformu',[['Alan','S = b(cr+ct)/2'],['Açıklık oranı','AR = b²/S'],['Sivrilme','λ = ct/cr'],['Ort. aerodinamik veter','MAC = ⅔·cr(1+λ+λ²)/(1+λ)'],['MAC konumu','y = b(1+2λ)/(6(1+λ))'],['Yerel veter','c(y) = cr − (cr−ct)·2y/b','Kutudaki değer MAC konumundaki veterdir.'],['Reynolds','Re = ρV·MAC/μ'],['Taşıma eğimi (sıkıştırılamaz)','a = 2πAR/(2+√(4+AR²(1+tan²Λ)/0.95²))','0.95: profil verimi. Değiştirilirse nötr nokta VLM yerine 5. bölümdeki formülle bulunur.'],['Gereken CL (düz uçuş)','CL = 2W/(ρV²S)'],['Stall hızı','Vs = √(2W/(ρS·CLmax))'],['Sürükleme','CD = CD0 + CL²/(π·e·AR)']])
- +'<h3>2. Kanat ve kuyruk profili (NACA 4 hane)</h3>'+inp('m','Kamburluk %')+inp('p','Yeri %')+inp('t','Kanat t %')+inp('tt','Kuyruk t %')
+ <p>Uzunlukları 1. sekmeden değiştirin.</p><div id="pf-steps"></div>`
+ +'<h3>Kanadı tanıyalım</h3><div id="pf-wing"></div>'+inp('dh','Dihedral Γ (°)')+inp('ik','Kök oturma açısı (°)')+inp('bur','Washout (°)')
+  +sec('1. Kanat planformu',[['Alan','S = b(cr+ct)/2'],['Açıklık oranı','AR = b²/S'],['Sivrilme','λ = ct/cr'],['Ort. aerodinamik veter','MAC = ⅔·cr(1+λ+λ²)/(1+λ)'],['MAC konumu','y = b(1+2λ)/(6(1+λ))'],['Yerel veter','c(y) = cr − (cr−ct)·2y/b','Kutudaki değer MAC konumundaki veterdir.'],['Reynolds','Re = ρV·MAC/μ'],['Taşıma eğimi (sıkıştırılamaz)','a = 2πAR/(2+√(4+AR²(1+tan²Λ)/0.95²))','0.95: profil verimi. Değiştirilirse nötr nokta VLM yerine 5. bölümdeki formülle bulunur.'],['Gereken CL (düz uçuş)','CL = 2W/(ρV²S)'],['Stall hızı','Vs = √(2W/(ρS·CLmax))'],['Sürükleme','CD = CD0 + CL²/(π·e·AR)']])
+ +sec('1b. Ok açısı, yerleşim ve kanat aerodinamiği',[["Yarı açıklık", "s = b/2", "Gövde ortasından kanat ucuna mesafe."], ["Uç kayması", "x_uç = (b/2)·tanΛ", "Uç hücum kenarı, kök hücum kenarından bu kadar geridedir."], ["Çeyrek veter ok açısı", "Λ25 = atan[tanΛ − (1−λ)/(AR(1+λ))]", "Aerodinamik hesaplarda en çok kullanılan ok açısı."], ["Yarım veter ok açısı", "Λ50 = atan[tanΛ − 2(1−λ)/(AR(1+λ))]", "Taşıma eğimi formülünün kitaptaki hali bu açıyı ister. Program hücum kenarı açısını kullanır; ok açısı büyükse fark oluşur."], ["Firar kenarı ok açısı", "Λfk = atan[tanΛ − 4(1−λ)/(AR(1+λ))]", "Eksi çıkarsa arka kenar uca doğru öne gider."], ["Kanat aerodinamik merkezi", "x_ac = y_MAC·tanΛ + 0.25·MAC", "Kök hücum kenarından geriye ölçülür."], ["Dihedral uç yüksekliği", "h_uç = (b/2)·tanΓ", "Kanat ucunun köke göre yükselmesi. Yatışta dengeye yardım eder."], ["Burulmalı oturma açısı", "i(y) = i_kök − ε·2y/b", "Ucu aşağı burmak (washout) stall’un önce kökte başlamasına yardım eder."], ["Oswald tahmini", "e = 1.78(1−0.045·AR^0.68) − 0.64", "Raymer’in düz kanat tahmini; ok açısı küçükken kullanılır."], ["İndüklenmiş sürükleme", "CDi = CL²/(π·e·AR)", "Taşıma üretmenin bedeli; açıklık oranı artınca azalır."], ["Taşıma kuvveti", "L = ½ρV²·S·CL", "Düz uçuşta ağırlığa eşit olmalıdır."], ["Eliptik yük dağılımı", "l_kök = 4L/(πb)", "Kökte birim açıklığa düşen en büyük yük (eliptik varsayım)."], ["Kök Reynolds", "Re_kök = ρV·cr/μ"], ["Uç Reynolds", "Re_uç = ρV·ct/μ", "Küçük çıkarsa uç profili erken stall olabilir."], ["Kanat ıslak alanı", "S_ıslak,k ≈ S·(1.977 + 0.52·t/c)", "Gövde içinde kalan kısım düşülmediği için biraz büyük çıkar."]])
+  +'<h3>2. Kanat ve kuyruk profili (NACA 4 hane)</h3>'+inp('m','Kamburluk %')+inp('p','Yeri %')+inp('t','Kanat t %')+inp('tt','Kuyruk t %')
  +'<div id="pf-sw"></div><button class="tab-button" id="pf-w">Kanat .dat indir</button> <button class="tab-button" id="pf-t">Kuyruk .dat indir</button><p>Bu girişler çizimi ve .dat dosyasını belirler. Uçaktaki kanat, 1. sekmede seçili profilin kalınlığı ve kamburluğuyla çizilir. Formül değişikliği ikisine de işler.</p>'
  +sec('',[['Kalınlık','yt = 5t(.2969√x − .1260x − .3516x² + .2843x³ − .1036x⁴)'],['Kamber, x<p','yc = m/p²·(2px − x²)'],['Kamber, x≥p','yc = m/(1−p)²·(1−2p+2px−x²)'],['Üst yüzey','x − yt·sinθ, yc + yt·cosθ'],['Alt yüzey','x + yt·sinθ, yc − yt·cosθ'],['Eğim','θ = atan(dyc/dx)'],['Hücum kenarı yarıçapı','r = 1.1019·t² (veter oranı)']])
  +'<p>Clark Y, SD7037, MH32 ve Eppler NACA formülüyle üretilmez; UIUC koordinat veritabanındaki .dat dosyasını kullanın.</p>'
  +sec('3. Yükler',[['Dönüş yük katsayısı','n = 1/cos φ, φ = acos(1/n)'],['Manevra hızı','VA = Vs·√n'],['Rüzgâr hamlesi','n = 1 + Kg·ρ·V·U·a·S/(2W)'],['Hamle katsayısı','Kg = .88μ/(5.3+μ), μ = 2(W/S)/(ρ·MAC·a·g)'],['Kök momenti (yarım kanat)','M = (nW/2)·(4/3π)·(b/2)'],['Eğilme gerilmesi','σ = M·(D/2)/I, I = π(D⁴−d⁴)/64']])+inp('U','Hamle U (m/s)')
  +'<h3>4. Gövde profili (Myring)</h3><p>Bu bölümde bir formül değişince uçağın gövdesi Myring formülleriyle, kendi çapı ve boyuyla yeniden çizilir.</p>'+inp('d','Çap mm')+inp('n','Burun üssü')+inp('th','Kuyruk açısı °')+inp('k','Kesit üssü k')
  +'<div id="pf-sb"></div><button class="tab-button" id="pf-b">Gövde .dat indir (x, yarıçap mm)</button>'
- +sec('',[['Burun, 0≤x<a','r = D/2·[1−((x−a)/a)²]^(1/n), a = 0.25L'],['Orta','r = D/2'],['Kuyruk, s = x−a−b','r = D/2 − (3D/2c² − tanθ/c)s² + (D/c³ − tanθ/c²)s³, c = 0.40L'],['Süper elips kesit','|y/A|^k + |z/B|^k = 1','Kutuda aynı denklem, ψ yönündeki yarıçap için çözülmüş haliyle yazılıdır.'],['Narinlik','f = L/D'],['Sürtünme (türbülanslı)','Cf = .455/(log₁₀Re)^2.58'],['Biçim çarpanı','FF = 1 + 60/f³ + f/400'],['Gövde sürüklemesi','CD = Cf·FF·Q·Swet/S (Q: girişim çarpanı)','Q = 1 alınır. Bu değer 1. bölümdeki CD hesabına girmez.']])
+ +sec('',[['Burun, 0≤x<a','r = D/2·[1−((x−a)/a)²]^(1/n), a = 0.25L'],['Orta','r = D/2'],['Kuyruk, s = x−a−b','r = D/2 − (3D/2c² − tanθ/c)s² + (D/c³ − tanθ/c²)s³, c = 0.40L'],['Süper elips kesit','|y/A|^k + |z/B|^k = 1','Kutuda aynı denklem, ψ yönündeki yarıçap için çözülmüş haliyle yazılıdır.'],['Eş değer çap','D = √(4A/π)','A, aşağıdaki kesit alanı kutusundan gelir.'],['Narinlik','f = L/D'],['Islak alan','S_ıslak = π·D·L·(1−2/f)^(2/3)·(1+1/f²)'],['Gövde Reynolds','Re = V·L/ν'],['Sürtünme (türbülanslı)','Cf = .455/(log₁₀Re)^2.58'],['Biçim çarpanı','FF = 1 + 60/f³ + f/400'],['Gövde sürüklemesi','CD = Cf·FF·Q·Swet/S (Q: girişim çarpanı)','Q = 1 alınır. Bu değer 1. bölümdeki CD hesabına girmez.'],['Gövde sürükleme kuvveti','D = ½ρV²·Cf·FF·S_ıslak']])+inp('A','Gövde kesit alanı A (mm²)')+inp('nu','ν (m²/s)')
  +sec('5. Kuyruk',[['Yatay alan','Sh = Vh·MAC·S/lh'],['Dikey alan','Sv = Vv·b·S/lv'],['Yatay ölçü (AR 4, λ 0.6)','bt = √(AR·S), cr = 2S/(bt(1+λ))'],['Dikey ölçü (AR 1.5, λ 0.6)','aynı formül'],['V kuyruk (yaklaşık)','S = Sh+Sv, Γ = atan√(Sv/Sh)'],['Downwash (yaklaşık)','dε/dα = 2a/(π·AR), en çok 0.6'],['Nötr nokta','xnp = (a·xac + K·(xac+lh))/(a+K), K = at·η(Sh/S)(1−dε/dα)','Varsayılan değer girdap kafes (VLM) çözümüdür. Kutuya formül yazınca o kullanılır.'],['Statik marj','SM = (xnp − xcg)/MAC']])+extra
  +sec('12. Rüzgâr (1. sekme)',[['Etkin hız','Veff = √(V²+(W sinψ)²)'],['Yana kayma açısı','Δα = atan(|W sinψ|/V) (motorda bu ad kullanılıyor)'],['Yanal kuvvet','Fy = ½ρVeff²·Syan·0.3, Syan = 0.11L+Sv'],['Hamle yük katsayısı','n = 1 + ρ·Veff·U·S·CLα/(2W), CLα = 2πAR/(AR+2)'],['Stall payı','1 − CL/CLmax'],['Moment çarpanı (sezgisel)','k = (Veff/V)²·kpervane(1 veya 1.175)·(1+0.5·türbülans)·max(1, n_hamle/|n|)'],['Rüzgârlı yük','M = k·Mkök, σ = k·σmax']])
  +sec('13. Kuyruk borusu ve cıvata (2. sekme)',[['Kuyruk yükü (varsayım)','F = 0.22·n·m·g'],['Boru momenti, gerilmesi','M = (F/boru sayısı)·0.72L, σ = M(D/2)/I'],['Euler burkulma','Pkr = π²EI/L²'],['Cıvata kesme kapasitesi','Fk = 4·π(0.82d)²/4·τizin'],['Sekmedeki emniyet','Fk / (0.85·n·m·g), momenti içermez']])
@@ -11022,6 +11063,7 @@ function build(){
  +sec('',[['Cıvata başına kuvvet (sırada 2 cıvata)','F = M/(2·sb)'],['Delik ezilme gerilmesi','σez = F/(d·t)']])
  +'<p>σez değerini kendi laminat numunenizin ezilme dayanımıyla karşılaştırın. Cıvata çekme, pul altı ezilme ve sıyrılma ayrıca kontrol edilmelidir.</p></div>';
  F.mount(document,o);
+ steps();
  const wing=()=>naca(v.m/100,v.p/100,v.t/100),tail=()=>naca(0,.4,v.tt/100),body=()=>myring(+window.IHA_CORE.state.P.L,v.d),say=t=>{$('pf-m').textContent=t;};
  let only=false;
  const filter=()=>{const q=$('pf-q').value.trim().toLocaleLowerCase('tr-TR');o.querySelectorAll('.fc').forEach(c=>{c.hidden=!!(q&&!c.textContent.toLocaleLowerCase('tr-TR').includes(q))||(only&&!c.querySelector('.fxe.on'));});
@@ -11029,7 +11071,7 @@ function build(){
  F.onrefresh=()=>{
   const n=F.count(),b=$('btn-pf');b.textContent='Profil ve Formüller'+(n?` (${n})`:'');
   $('pf-c').textContent=(only?'Tümünü göster':'Değişenler')+` (${n})`;$('pf-r').disabled=!n;
-  const P=window.IHA_CORE.state.P;if(!P)return;const L=+P.L,d=v.d,r=body();
+  const P=window.IHA_CORE.state.P;if(!P)return;$('pf-wing').innerHTML=wingFig(P);const L=+P.L,d=v.d,r=body();
   $('pf-sw').innerHTML=svg(wing(),1,.3,-.18);$('pf-sb').innerHTML=svg(r.concat(r.slice().reverse().map(q=>[q[0],-q[1]])),L,d*1.2,-d*.6);filter();
  };
  $('pf-x').onclick=()=>open(false);$('pf-s').onclick=()=>split(!F.docked);$('pf-q').oninput=filter;
@@ -11040,6 +11082,48 @@ function build(){
  $('pf-f').onchange=e=>{const x=e.target.files[0];e.target.value='';if(!x)return;x.text().then(t=>{const bad=F.load(JSON.parse(t));say(bad.length?'Yüklenemeyen formüller: '+bad.join(' | '):'Formüller yüklendi.');}).catch(()=>say('Dosya okunamadı: geçerli bir formül dosyası değil.'));};
  $('pf-w').onclick=()=>save('kanat_profili',wing());$('pf-t').onclick=()=>save('kuyruk_profili',tail());$('pf-b').onclick=()=>save('govde_profili',body());
  o.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{const x=+i.value;if(x>0||(x===0&&i.dataset.k==='m')){v[i.dataset.k]=x;F.changed();}else i.value=v[i.dataset.k];});
+}
+/* işlem sırası: her adım bir öncekinin sonuçlarını kullanır */
+const STEPS=[
+ ['Kanat ölçüleri','Girin: b, cr, ct','Alan|Açıklık oranı|Sivrilme|Ort. aerodinamik veter|MAC konumu|Yerel veter|Yarı açıklık|Uç kayması|Çeyrek veter ok açısı|Kanat aerodinamik merkezi|Dihedral uç yüksekliği'],
+ ['Kanat profili','Girin: kamburluk, yeri, kalınlık','Kalınlık|Kamber, x<p|Kamber, x≥p|Üst yüzey|Alt yüzey'],
+ ['Gövde ölçüleri','Girin: L, kesit alanı A','Eş değer çap|Narinlik|Islak alan'],
+ ['Kuyruk','S ve MAC 1. adımdan gelir','Yatay alan|Dikey alan|Yatay ölçü (AR 4, λ 0.6)|Dikey ölçü (AR 1.5, λ 0.6)'],
+ ['Kütle ve denge','Ağırlık burada çıkar. Statik marjı kontrol edin','Yapı kütlesi|Ağırlık merkezi|Downwash (yaklaşık)|Nötr nokta|Statik marj'],
+ ['Kanat aerodinamiği','W 5. adımdan gelir','Reynolds|Taşıma eğimi (sıkıştırılamaz)|Gereken CL (düz uçuş)|Taşıma kuvveti|Stall hızı|Oswald tahmini|İndüklenmiş sürükleme|Sürükleme|Kök Reynolds|Uç Reynolds'],
+ ['Gövde sürüklemesi','Sırayla: Re, Cf, FF, kuvvet','Gövde Reynolds|Sürtünme (türbülanslı)|Biçim çarpanı|Gövde sürükleme kuvveti'],
+ ['İtki ve süre','Girin: motor Kv, batarya, pervane','Devir sınırı|İtki, şaft gücü|Akım, süre|Kanat yükü, itki/ağırlık|L/D, sürükleme'],
+ ['Yük ve dayanım','Uçuştan önce emniyet katsayısına bakın','Dönüş yük katsayısı|Kök momenti (yarım kanat)|Eğilme gerilmesi|Burulma|Bileşik gerilme|Uç sehimi|Cıvata başına kuvvet (sırada 2 cıvata)|Delik ezilme gerilmesi'],
+ ['Kontrol ve rüzgâr','Son kontroller','Menteşe momenti|Servo torku|Etkin hız|Stall payı']];
+function steps(){
+ const K='iha_adim_v1';let done={};try{done=JSON.parse(localStorage.getItem(K))||{};}catch(e){}
+ const box=$('pf-steps');
+ box.innerHTML='<h3>İşlem sırası</h3><p>Yukarıdan aşağı ilerleyin. Formül adına basınca o karta gidilir, biten adımı işaretleyin.</p><ol style="padding-left:22px">'+STEPS.map((s,i)=>`<li style="margin-bottom:10px"><label><input type="checkbox" data-i="${i}"${done[i]?' checked':''}> <b>${s[0]}</b></label> <small>${s[1]}</small><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${s[2].split('|').map((n,j)=>`<button type="button" class="tab-button" style="font-size:11px;min-height:32px;padding:4px 8px" data-go="${esc(n)}">${j+1}. ${esc(n)}</button>`).join('')}</div></li>`).join('')+'</ol>';
+ box.onchange=e=>{done[e.target.dataset.i]=e.target.checked;try{localStorage.setItem(K,JSON.stringify(done));}catch(x){}};
+ box.onclick=e=>{const n=e.target.dataset.go;if(!n)return;const c=[...o.querySelectorAll('.fc')].find(c=>c.querySelector('b').textContent===n);if(!c)return;
+  if(c.hidden){$('pf-q').value='';if($('pf-c').getAttribute('aria-pressed')==='true')$('pf-c').click();$('pf-q').oninput();}
+  c.scrollIntoView({block:'center'});c.style.outline='2px solid #fbbf24';setTimeout(()=>c.style.outline='',1800);};
+}
+/* etiketli kanat çizimi (üstten), tasarımın güncel ölçüleriyle */
+function wingFig(P){
+ const b=+P.b,cr=+P.cr,ct=+P.ct,sw=+P.sw||0,t=Math.tan(sw*PI/180),h=b/2,l=ct/cr,mac=2/3*cr*(1+l+l*l)/(1+l),ym=b/6*(1+2*l)/(1+l),xm=ym*t,xe=h*t;
+ const lo=Math.min(0,xe),hi=Math.max(cr,xe+ct),k=Math.min(520/b,230/(hi-lo)),X=y=>300+y*k,Y=x=>50+(x-lo)*k,f=n=>Math.round(n);
+ const ln=(a,c,d,e,col,dash)=>`<line x1="${X(a)}" y1="${Y(c)}" x2="${X(d)}" y2="${Y(e)}" stroke="${col}" stroke-width="2"${dash?' stroke-dasharray="5 4"':''}/>`;
+ const tx=(x,y,s,col,an)=>`<text x="${x}" y="${y}" fill="${col||'#e8eef8'}" font-size="13" text-anchor="${an||'middle'}">${s}</text>`;
+ const H=Y(hi)+44,def=[
+  ['#38bdf8','b, kanat açıklığı',f(b)+' mm','Bir uçtan diğer uca toplam genişlik.'],
+  ['#4ade80','cr, kök veter',f(cr)+' mm','Kanadın gövdeyle birleştiği yerde önden arkaya uzunluk (r = root, kök).'],
+  ['#fb923c','ct, uç veter',f(ct)+' mm','Kanadın en ucunda önden arkaya uzunluk (t = tip, uç).'],
+  ['#facc15','Λ, hücum kenarı ok açısı',sw+'°','Ön kenarın gövdeye dik çizgiden geriye yatma açısı (sweep). 0° düz kanat demektir.'],
+  ['#e879f9','MAC, ortalama veter',f(mac)+' mm','Kanadı temsil eden tek veter; ağırlık merkezi buna göre verilir.'],
+  ['#e8eef8','λ = ct/cr, sivrilme',l.toFixed(2),'1 ise dikdörtgen kanat; küçüldükçe uç sivrilir.']];
+ return `<svg viewBox="0 0 600 ${H}" role="img" aria-label="Üstten kanat ölçüleri" style="width:100%;max-width:720px;background:#0c1728;border-radius:8px">
+ <polygon points="${[[0,0],[h,xe],[h,xe+ct],[0,cr],[-h,xe+ct],[-h,xe]].map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="#1769aa33" stroke="#9eb0c8"/>
+ ${ln(0,0,0,cr,'#4ade80')}${ln(h,xe,h,xe+ct,'#fb923c')}${ln(ym,xm,ym,xm+mac,'#e879f9')}${ln(0,0,h,0,'#9eb0c8',1)}${ln(0,0,h,xe,'#facc15')}
+ ${ln(-h,lo,h,lo,'#38bdf8',1)}${tx(300,Y(lo)-14,'b = '+f(b),'#38bdf8')}
+ ${tx(X(0)-6,Y(cr/2),'cr','#4ade80','end')}${tx(X(h)+6,Y(xe+ct/2),'ct','#fb923c','start')}${tx(X(ym)+6,Y(xm+mac/2),'MAC','#e879f9','start')}
+ ${tx(X(h*.45),Y(h*.45*t/2)+4,'Λ = '+sw+'°','#facc15')}${tx(300,H-12,'Üstte uçağın burnu (hücum kenarı), altta kuyruk yönü','#9eb0c8')}</svg>
+ <dl style="margin:8px 0 14px">${def.map(d=>`<dt style="color:${d[0]};font-weight:700">${d[1]}: ${d[2]}</dt><dd style="margin:0 0 7px">${d[3]}</dd>`).join('')}</dl>`;
 }
 /* uçak yanda: uygulama alanı daralır, etkin sekmede yalnız 3B uçak kalır */
 function split(on){
@@ -11053,6 +11137,108 @@ function open(on){
 }
 const btn=document.createElement('button');btn.type='button';btn.id='btn-pf';btn.className='tab-button';btn.textContent='Profil ve Formüller'+(F.count()?` (${F.count()})`:'');
 btn.onclick=()=>open(true);$('switchbar').appendChild(btn);
+})();
+
+</script>
+<script>
+/* Canlı Mekanizma: bir büyüklüğü oynat, uçaktaki etkisini yakınlaşarak ve röntgenle gör. Sayılar ortak hesap motorundan gelir. */
+(function(){
+const F=window.IHA_F,PI=Math.PI,R=PI/180,$=id=>document.getElementById(id);
+const pct=(k,fn)=>({min:70,max:150,def:100,u:'%',set:(P,v)=>fn(P,v/100),k});
+const abs=(key,min,max,u)=>({min,max,u,key,set:(P,v)=>{P[key]=v;}});
+/* ad, formül, ayar, kamera [dön,eğ,yakınlık,x,y,z], röntgen, vurgu, çıktılar, artınca, azalınca */
+const S=[
+['Açıklık oranı AR','AR = b²/S (alan sabit)',pct('AR',(P,k)=>{const q=Math.sqrt(k);P.b*=q;P.cr/=q;P.ct/=q;}),[180,90,1,300,0,0],0,'vortex',['AR','b','CDi','Mk','tip'],'Kanat uzar ve incelir. Uç girdapları ve indüklenmiş sürükleme azalır; kök momenti ve uç sehimi artar.','Kanat kısalır ve genişler. Uç girdapları büyür; kök rahatlar.'],
+['Kanat alanı S','S = b(cr+ct)/2 (AR sabit)',pct('S',(P,k)=>{const q=Math.sqrt(k);P.b*=q;P.cr*=q;P.ct*=q;}),[145,35,1,400,0,0],0,'wing',['S','vs','Re','Sh','sm'],'Kanat her yönde büyür. Stall hızı düşer; gereken kuyruk alanı büyür.','Kanat küçülür. Uçak uçmak için daha hızlı gitmek zorundadır.'],
+['Açıklık b','AR = b²/S',abs('b',1000,2600,'mm'),[180,8,1,300,0,0],0,'wing',['b','AR','S','Mk','tip'],'Uçlar dışarı gider, moment kolu uzar ve seren kökü daha çok zorlanır.','Uçlar gövdeye yaklaşır, kök momenti azalır.'],
+['Kök veter cr','λ = ct/cr',abs('cr',160,420,'mm'),[180,90,2.4,300,200,0],1,'root',['cr','l','mac','S','fos'],'Kök genişler: alan ve MAC büyür, sivrilme oranı küçülür.','Kök daralır; bağlantı bölgesi küçülür.'],
+['Uç veter ct','Re_uç = ρV·ct/μ',abs('ct',60,300,'mm'),[180,90,2.8,300,750,0],0,'tip',['ct','l','Ret','S','CDi'],'Uç genişler, uç Reynolds sayısı yükselir.','Uç sivrilir; uç Reynolds düşer, erken uç stall’u riski artar.'],
+['Ok açısı Λ','x_ac = y·tanΛ + 0.25·MAC',abs('sw',0,35,'°'),[180,90,1.3,330,200,0],1,'np',['L25','xac','xnp','sm'],'Kanat uçları geriye yatar; aerodinamik merkez ve nötr nokta geriye kayar, statik marj büyür.','Kanat düzleşir; nötr nokta öne gelir.'],
+['Dihedral Γ','h_uç = (b/2)·tanΓ',abs('dh',0,12,'°'),[180,3,1.2,300,0,40],0,'wing',['hd'],'Uçlar yükselir; yatan uçağın kendini düzeltme eğilimi artar.','Kanat düzleşir; yatış dengesi azalır.'],
+['Kanat konumu','SM = (x_np − x_cg)/MAC',abs('xw',120,400,'mm'),[90,0,1.5,350,0,0],1,'np',['xCG','xnp','sm'],'Kanat geriye kayar; nötr nokta kanatla birlikte geriye gider. Yeşil CG, sarı NP’nin önünde kalmalı.','Kanat öne gelir; nötr nokta öne kayar.'],
+['Hız V','CL = 2W/(ρV²S)',abs('V',10,45,'m/s'),[90,8,1.1,500,0,0],0,'flow',['cl','Re','D'],'Akış hızlanır; aynı ağırlık için gereken CL düşer, toplam sürükleme değişir.','Gereken CL büyür; stall hızına yaklaşılır.'],
+['Yük katsayısı n','M = (nW/2)·y_cp',abs('n',1,8,'G'),[180,12,1.4,300,150,60],1,'load',['Mk','sigmaMax','fos','tip'],'Taşıma okları büyür, kanat yukarı bükülür; seren kökünde gerilme artar, emniyet düşer.','Kanat üzerindeki yük ve gerilme azalır.']];
+const OUT={AR:['Açıklık oranı','',v=>v.AR],b:['Açıklık','mm',(v,P)=>+P.b],cr:['Kök veter','mm',(v,P)=>+P.cr],ct:['Uç veter','mm',(v,P)=>+P.ct],S:['Kanat alanı','m²',v=>v.S],l:['Sivrilme λ','',v=>v.l],mac:['MAC','mm',v=>v.mac],
+CDi:['İndüklenmiş sürükleme CDi','',(v,P)=>v.cl**2/(PI*P.e*v.AR)],Mk:['Kök momenti','N·m',v=>v.MrootNm],tip:['Uç sehimi','mm',v=>v.tipDeflMm],vs:['Stall hızı','m/s',v=>v.vs],Re:['Reynolds','',v=>v.Re],Sh:['Yatay kuyruk alanı','m²',v=>v.Sh],
+sm:['Statik marj','% MAC',v=>v.sm*100],fos:['Emniyet katsayısı','',v=>v.fos],Ret:['Uç Reynolds','',(v,P)=>1.225*P.V*P.ct/1000/1.81e-5],L25:['Çeyrek veter ok açısı','°',(v,P)=>Math.atan(Math.tan(P.sw*R)-(1-v.l)/(v.AR*(1+v.l)))/R],
+xac:['Aerodinamik merkez','mm',v=>v.xac],xnp:['Nötr nokta','mm',v=>v.xnp],xCG:['Ağırlık merkezi','mm',v=>v.xCG],hd:['Uç yüksekliği','mm',(v,P)=>P.b/2*Math.tan(P.dh*R)],cl:['Gereken CL','',v=>v.cl],D:['Sürükleme','N',v=>v.D],sigmaMax:['Azami gerilme','MPa',v=>v.sigmaMax]};
+const o=document.createElement('div');o.id='canli';o.hidden=true;
+o.innerHTML=`<style>#canli{position:fixed;inset:0;z-index:150;background:#08111f;display:flex;flex-direction:column;overflow:auto}#canli[hidden]{display:none}#cn-top{display:flex;gap:5px;flex-wrap:wrap;padding:8px}#cn-top button{font-size:11px;min-height:34px;padding:5px 9px}
+#cn-main{flex:1;display:flex;min-height:520px}#cn-cv{flex:1;min-width:0;touch-action:none;cursor:grab}#cn-side{width:320px;padding:10px;overflow:auto;border-left:1px solid #2b3d59;font-size:13px}#cn-side input[type=range]{width:100%}#cn-side td{padding:4px 3px;border-bottom:1px solid #1d2d43}
+@media(max-width:760px){#cn-main{flex-direction:column;min-height:0}#cn-cv{flex:0 0 52vh}#cn-side{width:auto;border:0}}</style>
+<div id="cn-top"></div><div id="cn-main"><canvas id="cn-cv" aria-label="Uçağın şematik üç boyutlu görünümü"></canvas><div id="cn-side"></div></div>`;
+document.body.appendChild(o);
+let cur=0,base,B,P,N,val,play=0,xr=0,cam={a:145,e:35,z:1,x:400,y:0,zz:0},goal=cam,raf=0;
+const calc=p=>{const r=F.trace(p,window.PAYLAS.C||[],true);return r.ok?r.c:null;};
+function apply(){const p=Object.assign({},base);S[cur][2].set(p,val);const c=calc(p);if(c){P=p;N=c;}table();}
+function table(){
+ const s=S[cur],f=v=>F.fmt(v);
+ $('cn-val').textContent=f(val)+' '+s[2].u;
+ $('cn-txt').textContent=val>s[2].def+1e-9?'Artırdınız: '+s[7]:val<s[2].def-1e-9?'Azalttınız: '+s[8]:'Kaydırıcıyı oynatın. Kesikli çizgi şu anki tasarımdır.';
+ $('cn-tb').innerHTML=s[6].map(k=>{const [n,u,g]=OUT[k],a=g(B,base),b=g(N,P),d=b-a;return `<tr><td>${n}</td><td style="text-align:right">${f(a)} → <b style="color:${Math.abs(d)<1e-9?'#e8eef8':d>0?'#fbbf24':'#38bdf8'}">${f(b)}</b> ${u} ${Math.abs(d)<1e-9?'':d>0?'▲':'▼'}</td></tr>`;}).join('');
+}
+function pick(i){
+ cur=i;const s=S[i],a=s[2];play=0;
+ base=Object.assign({dh:F.gv.dh},window.PAYLAS.P);B=calc(base);if(!B){$('cn-side').textContent='Hesap tamamlanamadı. Formülleri sıfırlayıp yeniden deneyin.';return;}
+ a.def=a.key?+(a.key==='n'?base.n:base[a.key])||0:100;val=a.def;
+ const k=s[3];goal={a:k[0],e:k[1],z:k[2],x:k[3],y:k[4],zz:k[5]};xr=s[4];
+ $('cn-side').innerHTML=`<h3 style="margin:0 0 4px">${s[0]}</h3><code>${s[1]}</code><p><b id="cn-val"></b></p><input type="range" id="cn-r" aria-label="${s[0]}" min="${Math.min(a.min,a.def)}" max="${Math.max(a.max,a.def)}" step="${a.key?1:1}" value="${a.def}">
+ <p><button type="button" class="tab-button" id="cn-p">Oynat</button> <button type="button" class="tab-button" id="cn-0">Başa dön</button> <label><input type="checkbox" id="cn-x"${xr?' checked':''}> Röntgen</label></p><p id="cn-txt" aria-live="polite"></p><table id="cn-tb" style="width:100%;border-collapse:collapse"></table><p style="color:#9eb0c8;font-size:11px">Şematik modeldir; tasarımınızı değiştirmez. Sehim 4 kat büyütülerek çizilir. Sürükleyerek döndürün, tekerlekle yaklaşın.</p>`;
+ $('cn-r').oninput=e=>{play=0;$('cn-p').textContent='Oynat';val=+e.target.value;apply();};
+ $('cn-p').onclick=e=>{play=play?0:performance.now();e.target.textContent=play?'Durdur':'Oynat';};
+ $('cn-0').onclick=()=>{play=0;val=a.def;$('cn-r').value=val;apply();};
+ $('cn-x').onchange=e=>xr=e.target.checked;
+ $('cn-top').querySelectorAll('[data-i]').forEach(b=>b.classList.toggle('active',+b.dataset.i===i));
+ apply();
+}
+function draw(t){
+ const cv=$('cn-cv'),r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;
+ if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=W*r;cv.height=H*r;}
+ const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+ for(const k in cam)cam[k]+=(goal[k]-cam[k])*.09;
+ const a=cam.a*R,e=cam.e*R,k=Math.min(W,H*1.4)/1900*cam.z;
+ const pr=q=>{const x=q[0]-cam.x,y=q[1]-cam.y,z=q[2]-cam.zz,X=y*Math.cos(a)+x*Math.sin(a),D=-x*Math.cos(a)+y*Math.sin(a);return[W/2+X*k,H/2-(z*Math.cos(e)-D*Math.sin(e))*k,D*Math.cos(e)+z*Math.sin(e)];};
+ const Q=[],poly=(pts,fill,line,al)=>{const s=pts.map(pr);Q.push({s,fill,line,al,d:s.reduce((n,q)=>n+q[2],0)/s.length,c:1});};
+ const seg=(p,q,col,w,dash)=>{const s=[pr(p),pr(q)];Q.push({s,line:col,w:w||2,dash,d:(s[0][2]+s[1][2])/2+(xr?1e4:0),al:1});};
+ const hi=S[cur][5],skin=xr?.14:.92;
+ const wing=(p,c,ghost)=>{const h=p.b/2,tl=Math.tan(p.sw*R),dh=Math.tan(p.dh*R),df=c.signedDeflMm*4;
+  const at=(y,f)=>{const n=Math.abs(y)/h;return[p.xw+Math.abs(y)*tl+(+p.cr+(p.ct-p.cr)*n)*f,y,35+Math.abs(y)*dh+df*n*n*(1.5-.5*n)];};
+  if(ghost){for(const s of [-1,1]){const q=[at(0,0),at(s*h,0),at(s*h,1),at(0,1)];q.forEach((v,i)=>seg(v,q[(i+1)%4],'#9eb0c8',1,1));}return at;}
+  for(const s of [-1,1])for(let i=0;i<8;i++){const y0=s*h*i/8,y1=s*h*(i+1)/8,on=hi==='wing'||(hi==='root'&&i<2)||(hi==='tip'&&i>5);poly([at(y0,0),at(y1,0),at(y1,1),at(y0,1)],on?'#2f86d6':'#3d5575','#8fb4dd',skin);
+   seg(at(y0,.3),at(y1,.3),hi==='load'&&i<3?(c.fos<2?'#f87171':c.fos<4?'#fbbf24':'#4ade80'):'#cbd5e1',xr?5:1);if(xr)seg(at(y0,0),at(y0,1),'#64748b',1);}
+  return at;};
+ wing(base,B,1);const at=wing(P,N,0),h=P.b/2;
+ const L=+P.L,ring=x=>{const n=x/L,rr=75*Math.pow(Math.max(.04,n<.25?1-((n-.25)/.25)**2:n>.6?1-((n-.6)/.4)**2*.8:1),.5);return Array.from({length:10},(_,j)=>[x,rr*Math.cos(j*PI/5),rr*Math.sin(j*PI/5)]);};
+ for(let i=0;i<12;i++){const u=ring(L*i/12),v=ring(L*(i+1)/12);for(let j=0;j<10;j++)poly([u[j],u[(j+1)%10],v[(j+1)%10],v[j]],'#56657d','#7d8ba3',xr?.07:.95);}
+ const kh=Math.sqrt(N.Sh/B.Sh)||1,bh=P.bh*kh/2,ch=P.ch*kh;
+ for(const s of [-1,1])poly([[L-ch,0,10],[L-ch,s*bh,10],[L,s*bh,10],[L,0,10]],'#3d5575','#8fb4dd',skin);
+ poly([[L-ch,0,40],[L-ch*.6,0,40+ +P.bv],[L,0,40+ +P.bv],[L,0,40]],'#3d5575','#8fb4dd',skin);
+ const y=N.ym,x0=P.xw+y*Math.tan(P.sw*R),z=at(y,0)[2]+6;
+ for(const s of [-1,1])seg([x0,s*y,z],[x0+N.mac,s*y,z],'#e879f9',3);
+ const dot=(x,col,label)=>{const s=pr([x,0,0]);Q.push({s:[s],dot:col,label,d:2e4,al:1});};
+ if(xr||hi==='np'){dot(N.xCG,'#4ade80','CG');dot(N.xnp,'#facc15','NP');}
+ if(hi==='root'||hi==='load')for(const s of [-1,1])for(const f of [.25,.55])dot0(at(s*70,f));
+ function dot0(q){Q.push({s:[pr(q)],dot:'#f87171',d:2e4,al:1});}
+ if(hi==='load'){const n0=N.gLoad;for(let i=-7;i<=7;i++){const yy=h*i/8,p=at(yy,.25),len=n0*45*Math.sqrt(1-(i/8)**2),top=[p[0],p[1],p[2]+len];seg(p,top,'#4ade80',2);seg(top,[top[0],top[1]-14,top[2]-22],'#4ade80');seg(top,[top[0],top[1]+14,top[2]-22],'#4ade80');}}
+ if(hi==='vortex'){const sz=Math.min(260,N.cl**2/(PI*P.e*N.AR)*40000);for(const s of [-1,1]){let p=null;for(let i=0;i<60;i++){const m=i/60,ph=i*.45-t/160*s,q=at(s*h,1),n=[q[0]+m*500,q[1]+Math.cos(ph)*sz*m,q[2]+Math.sin(ph)*sz*m];if(p)seg(p,n,'#22d3ee',1.5);p=n;}}}
+ if(hi==='flow')for(let i=-4;i<=4;i++){const yy=i*180,off=(t*P.V/40)%250;for(let x=-300+off;x<1200;x+=250)seg([x,yy,90],[x+P.V*4,yy,90],'#22d3ee',1.5);}
+ Q.sort((m,n)=>m.d-n.d);
+ for(const q of Q){g.globalAlpha=q.al;g.beginPath();
+  if(q.dot){g.fillStyle=q.dot;g.arc(q.s[0][0],q.s[0][1],6,0,7);g.fill();if(q.label){g.font='700 12px Arial';g.fillText(q.label,q.s[0][0]-8,q.s[0][1]+(q.label==='CG'?22:-12));}continue;}
+  q.s.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+  if(q.c){g.closePath();g.fillStyle=q.fill;g.fill();g.globalAlpha=xr?.35:.8;}
+  g.setLineDash(q.dash?[5,5]:[]);g.strokeStyle=q.line;g.lineWidth=q.w||.7;g.stroke();}
+ g.globalAlpha=1;g.setLineDash([]);
+}
+function loop(t){if(o.hidden)return;if(play){const a=S[cur][2],r=$('cn-r');val=Math.round(+r.min+(+r.max-r.min)*(.5-.5*Math.cos((t-play)/1400)));r.value=val;apply();}draw(t);raf=requestAnimationFrame(loop);}
+$('cn-top').innerHTML='<button type="button" class="tab-button" id="cn-k" style="background:#334155">Kapat</button>'+S.map((s,i)=>`<button type="button" class="tab-button" data-i="${i}">${s[0]}</button>`).join('');
+$('cn-top').onclick=e=>{if(e.target.id==='cn-k'){o.hidden=true;cancelAnimationFrame(raf);}else if(e.target.dataset.i)pick(+e.target.dataset.i);};
+const cv=$('cn-cv');let drag=null;
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);};cv.onpointerup=cv.onpointercancel=()=>drag=null;
+cv.onpointermove=e=>{if(!drag)return;goal.a+=(e.clientX-drag[0])*.4;goal.e=Math.max(-10,Math.min(90,goal.e+(e.clientY-drag[1])*.4));drag=[e.clientX,e.clientY];};
+cv.addEventListener('wheel',e=>{e.preventDefault();goal.z=Math.max(.5,Math.min(5,goal.z*(e.deltaY<0?1.12:.89)));},{passive:false});
+const btn=document.createElement('button');btn.type='button';btn.className='tab-button';btn.id='btn-cn';btn.textContent='Canlı Mekanizma';
+btn.onclick=()=>{if(!window.PAYLAS||!window.PAYLAS.P)return;o.hidden=false;pick(cur);raf=requestAnimationFrame(loop);};$('switchbar').appendChild(btn);
 })();
 
 </script>
